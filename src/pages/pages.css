@@ -119,7 +119,8 @@
 /* the keyboard's way round the globe: one line, shown only while the globe's stop has
    keyboard focus (src/hud/GlobeKeys.tsx). Its room is kept from the start, so nothing moves
    when it comes up. A tag on the ground colour with a hard outline, like the name tag on the
-   globe: zoomed in, the globe's paint can stand behind it */
+   globe: zoomed in, the globe's paint can stand behind it. With the globe in hand it follows
+   the name up (styles/globe.css) */
 .hz-hint {
   width: fit-content;
   max-width: 22rem;
@@ -136,7 +137,8 @@
   visibility: hidden;
   transition:
     opacity var(--t-page) var(--ease-out),
-    visibility 0s linear var(--t-page);
+    visibility 0s linear var(--t-page),
+    translate var(--t-focus) var(--ease-out);
 }
 .hz:has(.globe-keys:focus-visible) .hz-hint {
   opacity: 1;

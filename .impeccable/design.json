@@ -452,6 +452,11 @@
         "name": "t-page",
         "value": "420ms",
         "purpose": "The live globe fading in over its still, the keyboard hint coming up, and the name and globe travelling between pages."
+      },
+      {
+        "name": "t-focus",
+        "value": "640ms",
+        "purpose": "Home's globe rising into the page when it is taken in hand, the name stepping into the header with it, and both setting back."
       }
     ],
     "breakpoints": [
@@ -492,7 +497,7 @@
       "name": "Site header",
       "kind": "custom",
       "refersTo": "nav-link",
-      "description": "The name (left out on Home, where it is the page title) and the three page links. The page in hand is in full paper with a 2px sand bar under it; the others sit a step back and come up on hover.",
+      "description": "The name (left out on Home, where it is the page title and steps into this place while the globe is in hand) and the three page links. The page in hand is in full paper with a 2px sand bar under it; the others sit a step back and come up on hover.",
       "html": "<header class=\"ds-mast\"><a class=\"ds-mast-name\" href=\"#\">Jason Li</a><nav aria-label=\"Pages\"><a href=\"#\">Home</a><a href=\"#\" aria-current=\"page\">About</a><a href=\"#\">Contact</a></nav></header>",
       "css": ".ds-mast { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; width: 34rem; padding: 1.25rem 2rem 1.125rem; background: linear-gradient(180deg, var(--ink), var(--sky-low)); color: var(--paper); font-family: var(--font, 'Schibsted Grotesk Variable', 'Helvetica Neue', Arial, sans-serif); } .ds-mast-name { font: 400 1.375rem/1.75rem var(--font-display, 'Young Serif', Georgia, serif); color: inherit; text-decoration: none; } .ds-mast nav { display: flex; margin-right: -0.875rem; font-size: 1.125rem; font-weight: 500; line-height: 1.75rem; } .ds-mast nav a { position: relative; padding: 0 0.875rem; color: var(--paper-2); text-decoration: none; transition: color 120ms cubic-bezier(0.22, 1, 0.36, 1); } .ds-mast nav a:hover, .ds-mast nav a[aria-current] { color: var(--paper); } .ds-mast nav a:active { color: var(--sand-hi); } .ds-mast nav a[aria-current]::after { content: \"\"; position: absolute; inset: auto 0.875rem -0.125rem; height: 2px; background: var(--sand); }"
     },
@@ -500,8 +505,8 @@
       "name": "Home's words",
       "kind": "custom",
       "refersTo": "hero-name",
-      "description": "The name as the page title and the one line of work: all that is written on Home. Under them, the one small line for the keyboard, an ink tag with a hard outline that shows only while the globe's stop has keyboard focus.",
-      "html": "<div class=\"ds-home\"><h1>Jason Li</h1><p class=\"ds-lead\">stablecoins @tempo</p><p class=\"ds-keys\">Arrow keys change place. Enter opens its photographs. Plus and minus zoom.</p></div>",
+      "description": "The name as the page title and the one line of work: all that is written on Home. Under them, the one small line for the keyboard, an ink tag with a hard outline that shows only while the globe's stop has keyboard focus. When the globe is taken in hand the name steps up into the header, the line of work leaves, and the keyboard's line follows the name up.",
+      "html": "<div class=\"ds-home\"><h1>Jason Li</h1><p class=\"ds-lead\">stablecoins @tempo</p><p class=\"ds-keys\">Arrow keys change place. Enter opens its photographs. Plus and minus zoom. Escape goes back.</p></div>",
       "css": ".ds-home { width: 34rem; padding: 2.5rem 2rem 3rem; background: linear-gradient(180deg, var(--ink), var(--sky-low)); color: var(--paper); font: 400 1.125rem/1.5 var(--font, 'Schibsted Grotesk Variable', 'Helvetica Neue', Arial, sans-serif); } .ds-home h1 { margin: 0; font: 400 4.5rem/0.96 var(--font-display, 'Young Serif', Georgia, serif); letter-spacing: -0.015em; } .ds-lead { margin: 1.125rem 0 0; font-size: 1.5rem; font-weight: 500; line-height: 1.3; } .ds-keys { width: fit-content; max-width: 22rem; margin: 2rem 0 0 -0.5rem; padding: 0.25rem 0.5rem 0.3rem; background: var(--ink); outline: 1px solid var(--halo); color: var(--paper-2); font-size: 0.8125rem; line-height: 1.4; text-wrap: balance; }"
     },
     {
@@ -539,7 +544,7 @@
   ],
   "narrative": {
     "northStar": "Horizon",
-    "overview": "The site is the view from far out: a night sky with a name in it, and the painted globe of every place photographed rising from the foot of the page. One object carries all three pages. **Home** (`/`) is the name large in the sky, \"stablecoins @tempo\", and the globe, live: a visitor takes hold of it, turns it and zooms it, a pin under the pointer gives its place a name, and pressing a pin opens the photographs taken there. **About** (`/about/`) is one sentence. **Contact** (`/contact/`) is three rows: GitHub, LinkedIn, Email. On About and Contact the globe sits lower and is a still.\n\nThere is no Travels page and no list or table of places. The globe's pins are the only way to the photographs, and nothing is drawn around the globe: no ring, no bar, no controls, no legend.\n\nThe sky is the one gradient and the globe's rim of air the one glow. Words are a near-white in three steps; a sand lifted from the globe's own deserts marks the page in hand, and nowhere else. The globe keeps its own painted colours and its own serif map lettering; that is globe art and sits outside the page system.",
+    "overview": "The site is the view from far out: a night sky with a name in it, and the painted globe of every place photographed rising from the foot of the page. One object carries all three pages. **Home** (`/`) is the name large in the sky, \"stablecoins @tempo\", and the globe, live: a visitor takes hold of it and it comes up into the page while the name steps into the header; they turn it and zoom it, a pin under the pointer gives its place a name, and pressing a pin opens the photographs taken there. **About** (`/about/`) is one sentence. **Contact** (`/contact/`) is three rows: GitHub, LinkedIn, Email. On About and Contact the globe sits lower and is a still.\n\nThere is no Travels page and no list or table of places. The globe's pins are the only way to the photographs, and nothing is drawn around the globe: no ring, no bar, no controls, no legend.\n\nThe sky is the one gradient and the globe's rim of air the one glow. Words are a near-white in three steps; a sand lifted from the globe's own deserts marks the page in hand, and nowhere else. The globe keeps its own painted colours and its own serif map lettering; that is globe art and sits outside the page system.",
     "keyCharacteristics": [
       "One picture, the site's own globe, and it is the same object on every page: a still that is a real render of the live globe, and on Home the live globe itself in the still's exact view.",
       "Words never stand over the globe's paint. Where the window is short the page grows instead.",

@@ -1,6 +1,6 @@
 /**
- * Town miniatures at the visited places (EU4 province-city style; mid/high tiers, null on
- * low, like the monuments and ships). Lazy chunk; one InstancedMesh per regional variant
+ * Town miniatures at the visited places (EU4 province-city style; every tier, like the
+ * monuments and ships). Lazy chunk; one InstancedMesh per regional variant
  * (townKit: the four size classes are forms of one geometry, iVar picks the class), so
  * draw calls = variants on screen (1-3 in practice).
  *
@@ -278,8 +278,9 @@ export function Towns({ tier, reducedMotion }: { tier: Tier; reducedMotion: bool
     // (never negative: a timer-driven frame clock can step back)
     const dt = Math.max(0, Math.min(rawDt, 0.1)) * 1000
     const surface = g.surfaceReady && (g.stage === 'B' || g.stage === 'C' || g.stage === 'D')
-    const readyT = !disabled && tier !== 'low' && surface ? 1 : 0
+    const readyT = !disabled && surface ? 1 : 0
     parts.ready = reducedMotion ? readyT : readyT > parts.ready ? Math.min(readyT, parts.ready + dt / READY_MS) : Math.max(readyT, parts.ready - dt / READY_MS)
+    if (disabled || !towns.length || parts.ready >= 1) g.modelsUp.towns = true
     const zoomFade = 1 - smooth(lod.viewKm, SHOW_KM[0], SHOW_KM[1])
     const fade = parts.ready * (1 - smooth(g.dim, 0.12, 0.35)) * zoomFade
     townBoxes.length = 0
@@ -511,7 +512,7 @@ export function Towns({ tier, reducedMotion }: { tier: Tier; reducedMotion: bool
     stats.cpuMs = stats.cpuMs * 0.9 + (performance.now() - t0) * 0.1
   })
 
-  if (tier === 'low' || disabled || !parts.towns.length) return null
+  if (disabled || !parts.towns.length) return null
   return <primitive object={parts.group} />
 }
 

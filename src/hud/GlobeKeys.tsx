@@ -2,7 +2,8 @@
  * The globe from the keyboard: one tab stop over the globe's box. The arrow keys step
  * through the places in the order they were first photographed; the globe turns to bring
  * each one into view, its name tag comes up, and Enter opens its photographs. Plus and
- * minus zoom about the place in hand (or the middle of the globe), and 0 goes back to the
+ * minus zoom about the place in hand (or the middle of the globe). Any of these takes the
+ * globe in hand, as a press does (src/pages/focus.ts); 0 and Escape set it back at the
  * horizon. A pointer never lands here (it drags the globe itself), so the ring shows for
  * the keyboard only.
  *
@@ -16,7 +17,7 @@ import { globeState } from '../three/globeState'
 import { useSite } from '../state/store'
 import { placeMeta } from './placeMeta'
 
-/** where a stepped-to place comes to rest, as fractions of the globe's box: the first that is on the globe */
+/** where a stepped-to place comes to rest, as fractions of the globe's room: the first that is on the globe */
 const REST: readonly (readonly [number, number])[] = [
   [0.5, 0.6],
   [0.5, 0.78],
@@ -29,9 +30,11 @@ const REST: readonly (readonly [number, number])[] = [
 const ZOOM_STEP = 1.6
 
 function restPoint(): [number, number] {
-  const { w, h } = globeState.viewport
-  for (const [fx, fy] of REST) if (rayLocal(w * fx, h * fy, 'target')) return [w * fx, h * fy]
-  return [w / 2, h * 0.9]
+  // the globe's room is the canvas below the frame's top (the canvas itself reaches the page's top)
+  const { w, h, freeTopPx: top } = globeState.viewport
+  const y = (f: number) => top + (h - top) * f
+  for (const [fx, fy] of REST) if (rayLocal(w * fx, y(fy), 'target')) return [w * fx, y(fy)]
+  return [w / 2, y(0.9)]
 }
 
 export function GlobeKeys() {
@@ -53,6 +56,7 @@ export function GlobeKeys() {
     const n = locations.length
     const i = at.current
     let handled = true
+    const { setFocused } = useSite.getState()
     if (e.key === 'ArrowRight' || e.key === 'ArrowDown') show(i < 0 ? 0 : (i + 1) % n)
     else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') show(i < 0 ? n - 1 : (i - 1 + n) % n)
     else if (e.key === 'Home') show(0)
@@ -70,6 +74,9 @@ export function GlobeKeys() {
       holdHover(null)
       setSaid('')
     } else handled = false
+    // a key that works the globe takes it in hand; 0 and Escape set it back (Escape with
+    // nothing in hand is left to the page: src/pages/focus.ts)
+    if (handled) setFocused(e.key !== '0' && e.key !== 'Escape')
     if (handled) e.preventDefault()
   }
 

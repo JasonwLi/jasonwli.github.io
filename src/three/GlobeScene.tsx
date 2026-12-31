@@ -1,7 +1,8 @@
 /**
  * Canvas + mounts, inside the globe's box on Home (index.html .earth). The still of the
  * globe is already there; this canvas renders the same view over it (CameraRig) and stays
- * unseen until it is fully painted, then tells the page it is live (Handover → onLive).
+ * unseen until it is fully painted and its monuments, towns and ships are standing (the still
+ * shows them, so they must not blink out), then tells the page it is live (Handover → onLive).
  * The name tag (hud/Hud) and the keyboard's stop (hud/GlobeKeys) are mounted over the
  * canvas. The surface's Suspense fallback is the EngravedSphere plate: never seen now, but
  * mounting it is what marks the surface ready for the pins and the route.
@@ -40,10 +41,14 @@ const PlaceLabels = lazy(() => import('./labels/PlaceLabels'))
 const SETTLE_MS = 500
 /** a globe whose detail stage never arrives still goes live on its base paint after this long */
 const BASE_ONLY_MS = 5000
+/** the models are up for this long before the canvas shows: each one's rise from the ground (250 ms) is over */
+const MODELS_SETTLE_MS = 350
+/** a globe whose models never arrive (their chunk failed) goes live without them this long after its paint */
+const MODELS_MAX_MS = 6000
 
 /** Tells the page the globe can take over from its still: once, when the paint is complete. */
 function Handover({ onLive }: { onLive?: () => void }) {
-  const t = useRef({ base: 0, full: 0, done: false })
+  const t = useRef({ base: 0, full: 0, models: 0, done: false })
   useFrame(() => {
     const m = t.current
     if (m.done) return
@@ -51,7 +56,11 @@ function Handover({ onLive }: { onLive?: () => void }) {
     const now = performance.now()
     if (stage === 'B' || stage === 'C' || stage === 'D') m.base ||= now
     if (stage === 'C' || stage === 'D') m.full ||= now
-    if ((m.full && now - m.full > SETTLE_MS) || (m.base && now - m.base > BASE_ONLY_MS)) {
+    const up = globeState.modelsUp
+    if (up.monuments && up.towns && up.ships) m.models ||= now
+    const painted = m.full > 0 && now - m.full > SETTLE_MS
+    const modelsIn = (m.models > 0 && now - m.models > MODELS_SETTLE_MS) || (m.full > 0 && now - m.full > MODELS_MAX_MS)
+    if ((painted && modelsIn) || (!m.full && m.base && now - m.base > BASE_ONLY_MS)) {
       m.done = true
       onLive?.()
     }

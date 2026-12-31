@@ -1,5 +1,6 @@
 /**
- * 3D monuments (C5 + the wide-view miniatures follow-up; mid/high only, null on low).
+ * 3D monuments (C5 + the wide-view miniatures follow-up; every tier: the lightest one has no
+ * relief to stand them on, so there they stand on the plain sphere).
  *
  * One InstancedMesh per (archetype, form) in use, each drawing only its form's contiguous
  * range of the archetype's shared index (meshes with no visible instance are skipped, so
@@ -462,11 +463,12 @@ export function Monuments({ tier }: { tier: Tier }) {
     const inner = sceneRefs.inner
     const { meshes, slots, anim, infos, ctx, stats, material, frame: fr, mainSlot, wideSet, hero, slab, ownPins } = parts
     const dt = Math.min(rawDt, 0.1) * 1000
-    // on once the painted surface is in (stage B+), on every cube tier and at every view
+    // on once the painted surface is in (stage B+), on every tier and at every view
     const surface = g.surfaceReady && (g.stage === 'B' || g.stage === 'C' || g.stage === 'D')
     // the CPU height grid doubles as the land / water test for the site nudge: wait for it
-    const readyT = !disabled && tier !== 'low' && surface && heightGridReady() ? 1 : 0
+    const readyT = !disabled && surface && heightGridReady() ? 1 : 0
     parts.ready = reducedMotion ? readyT : readyT > parts.ready ? Math.min(1, parts.ready + dt / READY_MS) : Math.max(0, parts.ready - dt / READY_MS)
+    if (disabled || parts.ready >= 1) g.modelsUp.monuments = true
     // the work / contact plates dim the globe: the miniatures leave with the dim
     const sectionFade = 1 - smooth(g.dim, 0.12, 0.35)
     const fade = parts.ready * sectionFade
@@ -893,7 +895,7 @@ export function Monuments({ tier }: { tier: Tier }) {
     stats.cpuMs = stats.cpuMs * 0.9 + (performance.now() - t0) * 0.1
   })
 
-  if (tier === 'low' || disabled) return null
+  if (disabled) return null
   return <primitive object={parts.group} />
 }
 

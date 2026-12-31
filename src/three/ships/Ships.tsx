@@ -1,7 +1,7 @@
 /**
  * Ships on the route (follow-up to the route restraint): little carracks, Renaissance-chart /
- * EU-style, that sail the sea stretches of the drawn course line. Mid/high tiers (null on
- * low, like the monuments); one InstancedMesh (hull outline + model in its one draw call),
+ * EU-style, that sail the sea stretches of the drawn course line. Every tier, like the
+ * monuments; one InstancedMesh (hull outline + model in its one draw call),
  * lazy chunk, CPU work only for a handful of instances.
  *
  * Where:
@@ -318,8 +318,9 @@ export function Ships({ tier, reducedMotion }: { tier: Tier; reducedMotion: bool
       stats.runs = parts.ships.length
     }
     const ships = parts.ships
-    const readyT = !disabled && tier !== 'low' && surface && gridReady && drawnRoute.drawn ? 1 : 0
+    const readyT = !disabled && surface && gridReady && drawnRoute.drawn ? 1 : 0
     parts.ready = reducedMotion ? readyT : readyT > parts.ready ? Math.min(1, parts.ready + dt / 0.4) : Math.max(0, parts.ready - dt / 0.4)
+    if (disabled || locations.length < 2 || parts.ready >= 1) g.modelsUp.ships = true
     // the work / contact plates dim the globe: the ships leave with the dim, and with the route
     const fade = parts.ready * (1 - smooth(g.dim, 0.12, 0.35)) * smooth(drawnRoute.opacity, 0.05, 0.3)
     if (!inner || !ships.length || (fade <= 0 && anchor.vis <= 0.001 && !ships.some((s) => s.vis > 0.001))) {
@@ -625,7 +626,7 @@ export function Ships({ tier, reducedMotion }: { tier: Tier; reducedMotion: bool
     stats.cpuMs = stats.cpuMs * 0.9 + (performance.now() - t0perf) * 0.1
   })
 
-  if (tier === 'low' || disabled || locations.length < 2) return null
+  if (disabled || locations.length < 2) return null
   return <primitive object={parts.mesh} />
 }
 

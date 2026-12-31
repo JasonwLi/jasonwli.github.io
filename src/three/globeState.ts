@@ -148,6 +148,8 @@ export const globeState = {
   loadProgress: 0,
   /** a globe surface (loading sphere or real globe) is mounted; pins render only when true (bug #5) */
   surfaceReady: false,
+  /** the model layers the still shows have come up on the live globe (each sets its own; GlobeScene's Handover waits for them) */
+  modelsUp: { monuments: false, towns: false, ships: false },
   mapMode: 'terrain' as MapMode,
   modeMix: 0, // 0 terrain .. 1 climate (damped)
   targetModeMix: 0,

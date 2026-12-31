@@ -56,6 +56,9 @@ export function horizonTilt(viewKm: number, maxViewKm: number, closeTilt: number
   return HORIZON.tilt + (closeTilt - HORIZON.tilt) * ease((l0 - ln) / (l0 - Math.log(HORIZON.closeKm)))
 }
 
+/** the limb's crest stands this far under the frame's top at the horizon pose, frame px (4.5% of the frame's width) */
+export const HORIZON_CREST_Y = 90
+
 /** phones and narrow windows: the on-globe drawing uses its compact sizes at or under this width */
 export const MOBILE_MAX_W = 860
 /** the silhouette keeps this much inside the room for the globe to count as fully in frame */
@@ -70,30 +73,36 @@ export interface HorizonFrame {
   ty: number
   /** the zoom-0 silhouette radius, CSS px */
   R: number
+  /** the frame's top edge, canvas-relative CSS px: the top of the globe's room (the canvas reaches above it) */
+  y0: number
 }
 
 /**
  * The frame as the page has laid it out, measured from the still (`img`: its box, with
- * object-fit cover anchored at anchorX, top) relative to the canvas. Without a still to
- * measure, the canvas is taken as the whole frame's width with the frame's top at its top.
+ * object-fit cover anchored at anchorX, top) relative to the canvas. The measure follows the
+ * still wherever the page moves it (Home lifts it when the globe is taken in hand:
+ * src/pages/focus.ts), so the live globe travels with it. Without a still to measure, the
+ * canvas is taken as the whole frame's width with the frame's top at the top of the globe's
+ * box (`box`).
  */
-export function horizonFrame(img: Element | null, canvas: Element, cw: number, out: HorizonFrame): HorizonFrame {
+export function horizonFrame(img: Element | null, canvas: Element, cw: number, out: HorizonFrame, box?: Element | null): HorizonFrame {
   let k = cw / HORIZON.w
   let x0 = 0
   let y0 = 0
-  if (img) {
-    const r = img.getBoundingClientRect()
-    if (r.width > 1 && r.height > 1) {
-      const c = canvas.getBoundingClientRect()
-      k = Math.max(r.width / HORIZON.w, r.height / HORIZON.h)
-      x0 = r.left + (r.width - HORIZON.w * k) * HORIZON.anchorX - c.left
-      y0 = r.top - c.top
-    }
+  const r = img?.getBoundingClientRect()
+  if (r && r.width > 1 && r.height > 1) {
+    const c = canvas.getBoundingClientRect()
+    k = Math.max(r.width / HORIZON.w, r.height / HORIZON.h)
+    x0 = r.left + (r.width - HORIZON.w * k) * HORIZON.anchorX - c.left
+    y0 = r.top - c.top
+  } else if (box) {
+    y0 = box.getBoundingClientRect().top - canvas.getBoundingClientRect().top
   }
   out.w = HORIZON.w * k
   out.h = HORIZON.h * k
   out.tx = x0 + HORIZON.cx * k
   out.ty = y0 + HORIZON.cy * k
   out.R = HORIZON.R * k
+  out.y0 = y0
   return out
 }

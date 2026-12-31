@@ -352,6 +352,10 @@ export function tickInertia(dt: number): void {
 
 let lastPick = 0
 let hoverHeld = false
+/** the surface point a drag holds (globe-local) and where the pointer holding it is (client px) */
+const grab = { dir: null as THREE.Vector3 | null, x: 0, y: 0 }
+/** where the rig put the view target last frame: a change means the page moved the globe's frame */
+const lastTarget: Vec2 = [Number.NaN, Number.NaN]
 /**
  * Something other than the pointer points at a place (the keyboard stepping through the
  * places): its pin takes the hover state and the canvas's own re-pick stands down until
@@ -373,6 +377,15 @@ function onDisc(clientX: number, clientY: number): boolean {
   if (!canvasEl) return false
   const [x, y] = toCanvas(clientX, clientY)
   return onDiscCanvas(x, y)
+}
+/** true when a point of the window (client px) is on the globe itself, not the sky around it */
+export function overGlobe(clientX: number, clientY: number): boolean {
+  return onDisc(clientX, clientY)
+}
+/** a visitor has taken the globe in hand (a press, a turn, a zoom): Home brings it up (src/pages/focus.ts) */
+function engage() {
+  const { focused, setFocused } = useSite.getState()
+  if (!focused) setFocused(true)
 }
 
 /** the wheel is the globe's while the pointer is on the globe itself; the sky around it is the page's */
@@ -400,6 +413,17 @@ function refreshPointerTarget(x: number, y: number) {
 export function tickControls(now: number): void {
   const g = globeState
   const p = g.pointer
+  // the page is moving the globe's frame under a held press (Home lifting the globe as it is
+  // taken in hand, a window resized): the globe keeps the way it is turned and travels with
+  // its frame, as the still under it does, and the press takes hold of whatever has come
+  // under the pointer. Only the pointer's own movement turns the globe
+  const [tx, ty] = rig.screenTargetPx
+  if (g.dragging && grab.dir && (tx !== lastTarget[0] || ty !== lastTarget[1])) {
+    const [x, y] = toCanvas(grab.x, grab.y)
+    grab.dir = rayLocal(x, y, 'target') ?? grab.dir
+  }
+  lastTarget[0] = tx
+  lastTarget[1] = ty
   if (p.x < 0) {
     g.pointerInGlobe = false
     g.wheelOwner = 'page'
@@ -478,11 +502,13 @@ export function attachControls(el: HTMLCanvasElement, ctx: ControlOptions): () =
   let lastX = 0
   let lastY = 0
   let dragDist = 0
-  let grabDir: THREE.Vector3 | null = null
   // active touches, for pinch-to-zoom
   const pointers = new Map<number, [number, number]>()
   let pinchDist = 0
   let pinchDir: THREE.Vector3 | null = null
+  /** the pin a press landed on: a press that does not become a drag opens it, wherever the
+   *  globe has gone under the pointer by the time it lifts (Home lifts it as it is pressed) */
+  let pressed: TravelLocation | null = null
 
   const pingAt = (clientX: number, clientY: number) => {
     const i = pickPin(clientX, clientY, el)
@@ -507,10 +533,10 @@ export function attachControls(el: HTMLCanvasElement, ctx: ControlOptions): () =
 
   /** move the grabbed surface point to the cursor (canvas px), else the rate fallback */
   const dragTo = (x: number, y: number, dx: number, dy: number) => {
-    if (!(grabDir && applySolve(solveAnchor(grabDir, [x, y])))) {
+    if (!(grab.dir && applySolve(solveAnchor(grab.dir, [x, y])))) {
       rateRotate(dx, dy)
       // re-grab whatever is under the cursor now (e.g. coming back onto the disc)
-      grabDir = rayLocal(x, y, 'target')
+      grab.dir = rayLocal(x, y, 'target')
     }
     globeState.lastInteraction = performance.now()
     sample()
@@ -523,6 +549,7 @@ export function attachControls(el: HTMLCanvasElement, ctx: ControlOptions): () =
     // finger may land anywhere on the canvas: it is the other end of a pinch)
     if (pointers.size === 0 && !onDisc(e.clientX, e.clientY)) return
     pointers.set(e.pointerId, [e.clientX, e.clientY])
+    engage()
     if (pointers.size === 2) {
       const [a, b] = [...pointers.values()]
       pinchDist = Math.hypot(a[0] - b[0], a[1] - b[1])
@@ -545,7 +572,10 @@ export function attachControls(el: HTMLCanvasElement, ctx: ControlOptions): () =
     lastY = e.clientY
     dragDist = 0
     const [x, y] = toCanvas(e.clientX, e.clientY)
-    grabDir = rayLocal(x, y, 'current')
+    grab.dir = rayLocal(x, y, 'current')
+    grab.x = e.clientX
+    grab.y = e.clientY
+    pressed = e.target === el ? pingAt(e.clientX, e.clientY) : null
     sample()
   }
 
@@ -565,6 +595,8 @@ export function attachControls(el: HTMLCanvasElement, ctx: ControlOptions): () =
       const dy = e.clientY - lastY
       lastX = e.clientX
       lastY = e.clientY
+      grab.x = e.clientX
+      grab.y = e.clientY
       const wasStill = dragDist < 3
       dragDist += Math.abs(dx) + Math.abs(dy)
       // bug #3: a real drag started — the tooltip must not stick to a moving pin
@@ -595,6 +627,7 @@ export function attachControls(el: HTMLCanvasElement, ctx: ControlOptions): () =
     if (g.wheelOwner !== 'globe') return
     if (!e.ctrlKey && pageScrolls()) return
     e.preventDefault()
+    engage()
     const [x, y] = toCanvas(e.clientX, e.clientY)
     const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY
     zoomAt(-dy * (e.ctrlKey ? PINCH_K : WHEEL_K), [x, y])
@@ -606,7 +639,7 @@ export function attachControls(el: HTMLCanvasElement, ctx: ControlOptions): () =
     const wasDragging = globeState.dragging
     globeState.dragging = false
     globeState.lastInteraction = performance.now()
-    grabDir = null
+    grab.dir = null
     // release inertia from the last 80 ms of the drag (none under reduced motion)
     if (wasDragging && !ctx.reducedMotion && dragDist >= 8 && samples.length >= 2) {
       const now = performance.now()
@@ -622,9 +655,24 @@ export function attachControls(el: HTMLCanvasElement, ctx: ControlOptions): () =
     } else stopInertia()
     if (wasDragging) el.style.cursor = restCursor(false)
     if (wasDragging && dragDist < 8 && e.target === el) {
-      const hit = pingAt(e.clientX, e.clientY)
+      const hit = pressed ?? pingAt(e.clientX, e.clientY)
       if (hit) (ctx.onPress ?? useSite.getState().setActive)(hit)
     }
+    pressed = null
+    lifted(e)
+  }
+  // a finger or a pen that has lifted points at nothing: no place is named for where it last
+  // was (the globe may yet move under that spot: its own momentum, Home setting it back)
+  const lifted = (e: PointerEvent) => {
+    if (e.pointerType === 'mouse' || pointers.size > 0) return
+    const g = globeState
+    g.pointer.x = -1
+    g.pointer.y = -1
+    g.pointer.inCanvas = false
+    g.pointerInGlobe = false
+    if (hoverHeld) return
+    const { hovered, setHovered } = useSite.getState()
+    if (hovered) setHovered(null)
   }
   const leave = () => {
     globeState.pointer.inCanvas = false
@@ -647,10 +695,11 @@ export function attachControls(el: HTMLCanvasElement, ctx: ControlOptions): () =
   const cancel = (e: PointerEvent) => {
     pointers.delete(e.pointerId)
     pinchDist = 0
-    grabDir = null
+    grab.dir = null
     globeState.dragging = false
     globeState.lastInteraction = performance.now()
     stopInertia()
+    lifted(e)
   }
   el.addEventListener('pointerdown', down)
   window.addEventListener('pointermove', move)

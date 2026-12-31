@@ -11,7 +11,11 @@
  *  - the framing is the horizon (theme/choreography.ts): one pose in one frame, the same
  *    one the still on the text pages was photographed in. Every frame the rig measures
  *    where the page has laid the still out and renders the window of that frame its canvas
- *    covers, so the live globe sits on the still to the pixel at any window size
+ *    covers, so the live globe sits on the still to the pixel at any window size. The canvas
+ *    reaches above the still's box to the top of the page: when a visitor takes the globe
+ *    in hand the page lifts the still (src/pages/focus.ts) and the globe, drawn where the
+ *    still is, rises with it. The rig tells the page where the top of the globe's room is
+ *    (--frame-top), and the page cuts the canvas there
  *  - the page rests at that pose; a visitor turns the globe and zooms it (controls.ts), out
  *    to a dome and in to the close map. Away from rest the still under the canvas no
  *    longer matches the globe's outline, so the rig tells the page (`is-away` on the
@@ -45,7 +49,8 @@ export function CameraRig({ reducedMotion, children }: { reducedMotion: boolean;
   const inner = useRef<THREE.Group>(null)
   const { gl, size, scene, camera } = useThree()
   const still = useRef<Element | null>(null)
-  const frame = useRef<HorizonFrame>({ w: 1, h: 1, tx: 0, ty: 0, R: 1 })
+  const frame = useRef<HorizonFrame>({ w: 1, h: 1, tx: 0, ty: 0, R: 1, y0: 0 })
+  const box = useRef<HTMLElement | null>(null)
   const started = useRef(false)
   const lastTargetLn = useRef(Number.NaN)
   const lastLnMax = useRef(0)
@@ -73,12 +78,15 @@ export function CameraRig({ reducedMotion, children }: { reducedMotion: boolean;
     [gl, reducedMotion],
   )
   // what the page was last told about the view (see the end of the frame)
-  const told = useRef({ away: false, haze: 0 })
+  const told = useRef({ away: false, haze: 0, top: -1 })
   useEffect(() => {
-    const box = gl.domElement.closest<HTMLElement>('.earth')
+    const el = gl.domElement.closest<HTMLElement>('.earth')
+    box.current = el
     return () => {
-      box?.classList.remove('is-away')
-      box?.style.removeProperty('--haze')
+      el?.classList.remove('is-away')
+      el?.style.removeProperty('--haze')
+      el?.style.removeProperty('--frame-top')
+      box.current = null
     }
   }, [gl])
 
@@ -94,7 +102,9 @@ export function CameraRig({ reducedMotion, children }: { reducedMotion: boolean;
     }
     const W = size.width
     const H = size.height
-    const fr = horizonFrame(still.current, gl.domElement, W, frame.current)
+    const fr = horizonFrame(still.current, gl.domElement, W, frame.current, box.current)
+    // the top of the globe's room in the canvas: the still's top edge (the canvas reaches above it)
+    const top = Math.min(Math.max(fr.y0, 0), Math.max(H - 1, 0))
     // one screen: every globe layer runs at its full "in hand" state
     g.travelIn = 1
     g.workIn = 0
@@ -176,11 +186,11 @@ export function CameraRig({ reducedMotion, children }: { reducedMotion: boolean;
       g.centerPx = [disc.cx, disc.cy]
       g.radiusPx = disc.r
     }
-    // the globe's room is the whole canvas
+    // the globe's room is the canvas below the frame's top
     g.viewport.w = W
     g.viewport.h = H
     g.viewport.freeLeftPx = 0
-    g.viewport.freeTopPx = 0
+    g.viewport.freeTopPx = top
     g.viewport.freeBottomPx = H
     const alt = Math.min(Math.max(CAM_Z - s, 1e-4), altFromViewKm(viewKm, s))
     computeLod(viewKm, g.tilt, alt / s, g.tier, g.radiusPx, g.viewport, g.lod)
@@ -189,24 +199,26 @@ export function CameraRig({ reducedMotion, children }: { reducedMotion: boolean;
     // ——— tell the page when the view has left the horizon ———
     // The still under the canvas casts the globe's rim of air from its own outline, which is
     // the live globe's only at rest. Away from rest the page hides it and casts the rim from
-    // the canvas instead (globe.css). Zoomed in, the limb climbs out of the box: --haze says
-    // how far (0 inside, 1 well past), and the page fades the box's top edge into the sky.
+    // the canvas instead (globe.css). Zoomed in, the limb climbs out of the globe's room:
+    // --haze says how far (0 inside, 1 well past), and the page fades the room's top edge into
+    // the sky. --frame-top is where that edge is in the canvas.
     const away =
       Math.abs(view.depth - view.restDepth) > 2e-4 ||
       Math.abs(view.targetDepth - view.restDepth) > 2e-4 ||
       Math.abs(g.tilt - HORIZON.tilt) > 2e-4
     const d = camDistance(s, alt, g.tilt)
     const limb = Math.asin(Math.min(1, s / d)) - Math.asin(Math.min(1, (s * Math.sin(g.tilt)) / d))
-    const crestY = fr.ty - focalPx(fr.h) * Math.tan(limb)
-    const haze = away ? Math.round(THREE.MathUtils.smoothstep(-crestY, 0, 0.16 * H) * 50) / 50 : 0
-    if (away !== told.current.away || haze !== told.current.haze) {
-      const box = gl.domElement.closest<HTMLElement>('.earth')
-      if (box) {
-        box.classList.toggle('is-away', away)
-        box.style.setProperty('--haze', String(haze))
-        told.current.away = away
-        told.current.haze = haze
-      }
+    const crestY = fr.ty - focalPx(fr.h) * Math.tan(limb) - top
+    const haze = away ? Math.round(THREE.MathUtils.smoothstep(-crestY, 0, 0.16 * (H - top)) * 50) / 50 : 0
+    const topPx = Math.round(top * 2) / 2
+    const el = box.current
+    if (el && (away !== told.current.away || haze !== told.current.haze || topPx !== told.current.top)) {
+      if (away !== told.current.away) el.classList.toggle('is-away', away)
+      if (haze !== told.current.haze) el.style.setProperty('--haze', String(haze))
+      if (topPx !== told.current.top) el.style.setProperty('--frame-top', `${topPx}px`)
+      told.current.away = away
+      told.current.haze = haze
+      told.current.top = topPx
     }
 
     tickControls(now)

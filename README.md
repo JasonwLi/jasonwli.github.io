@@ -40,6 +40,11 @@ pnpm build      # production build to dist/ (CI builds from a clean checkout; it
                 # public/textures/terrain assets)
 ```
 
+Quality tiers change the ground's paint, never what is on it: monuments, towns, ships and
+life are drawn on all three. A page served from localhost ignores the browser's connection
+estimate when picking a tier (embedded preview panes report a made-up slow one); on the
+real site a connection the browser calls 2g or 3g gets the lightest tier.
+
 Useful query flags on Home: `?tier=low|mid|high` (force a quality tier), `?debug=1`
 (`window.__globe` hooks: `setView({lat,lon,km,tilt})`, `setMode`, `vram`, `terrain()`),
 `?season=YYYY-MM-DD` (pin the seasonal paint), `?rafshim=1` (headless screenshots: hidden

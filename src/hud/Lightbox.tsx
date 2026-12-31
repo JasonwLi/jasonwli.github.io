@@ -18,6 +18,12 @@ export function Lightbox() {
   const swipe = useRef<{ x: number; y: number; id: number } | null>(null)
   /** a swipe must not also count as the backdrop click that closes the viewer */
   const swiped = useRef(false)
+  /**
+   * The backdrop closes the viewer only for a press that began on the viewer. On a touch
+   * screen the click of the tap that opened it (a pin on the globe) arrives after the viewer
+   * is up, and lands on the backdrop: that one is not a press on it
+   */
+  const pressedHere = useRef(false)
 
   const step = (dir: 1 | -1) => {
     const lb = useSite.getState().lightbox
@@ -65,6 +71,7 @@ export function Lightbox() {
   const open = !!lightbox
   useEffect(() => {
     if (open) {
+      pressedHere.current = false
       // record the opener once (a re-run must not record the viewer's own close button)
       const act = document.activeElement as HTMLElement | null
       if (act && !act.closest('.lightbox')) returnFocus.current = act
@@ -90,10 +97,13 @@ export function Lightbox() {
           exit={reduce ? undefined : { opacity: 0 }}
           transition={{ duration: reduce ? 0.12 : 0.24 }}
           onClick={() => {
+            const here = pressedHere.current
+            pressedHere.current = false
             if (swiped.current) swiped.current = false
-            else setLightbox(null)
+            else if (here) setLightbox(null)
           }}
           onPointerDown={(e) => {
+            pressedHere.current = true
             if (e.pointerType !== 'mouse') swipe.current = { x: e.clientX, y: e.clientY, id: e.pointerId }
           }}
           onPointerUp={(e) => {

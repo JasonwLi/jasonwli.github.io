@@ -463,6 +463,7 @@
     "shared.labels"
    ],
    "C": [
+    "shared.heightGrid",
     "shared.rivers"
    ],
    "onDemand": [

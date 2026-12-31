@@ -4,6 +4,7 @@
  * The page is whole without it: index.html carries the words and a still of the globe. This
  * mounts the real globe inside the still's box (.earth > #globe), rendering the same view,
  * and marks the box `is-live` once the globe is painted, which is when the canvas shows.
+ * A visitor who takes hold of the globe brings it up into the page (src/pages/focus.ts).
  * No WebGL2, a visitor saving data, or a globe that fails later: the still stays, and nothing
  * on the page says otherwise.
  */
@@ -12,6 +13,8 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './styles/globe.css'
 import App from './App'
+import { attachFocus } from './pages/focus'
+import { useSite } from './state/store'
 
 // A tab left open across a deploy asks for lazy chunks that no longer exist. Vite reports
 // each failed preload; reload once to pick up the new build (the session flag stops a loop
@@ -73,11 +76,17 @@ if (mount && earth && !savingData && webglAvailable()) {
   page?.addEventListener('selectstart', (e) => {
     if (pressOnBareSky) e.preventDefault()
   })
+  // the page's two states, and how far the canvas reaches above the globe's box: set before
+  // the canvas mounts, so it is made at its full size
+  if (page && earth instanceof HTMLElement) attachFocus(page, earth)
   createRoot(mount).render(
     <StrictMode>
       <App
         onLive={() => earth.classList.add('is-live')}
-        onFailed={() => earth.classList.remove('is-live')}
+        onFailed={() => {
+          earth.classList.remove('is-live')
+          useSite.getState().setFocused(false)
+        }}
       />
     </StrictMode>,
   )
