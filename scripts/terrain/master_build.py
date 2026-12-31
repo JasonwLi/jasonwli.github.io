@@ -17,16 +17,13 @@ Masters (scripts/data/master/<name>.<dtype>.npy):
   rivers.u8     NE10m rivers_lake_centerlines_scale_rank, width by scalerank, value 255-18*rank
   igbp.u8       MODIS IGBP 1..17 (17 = water, 0 = nodata/unclassified) from the GIBS level-6
                 mosaic (40960 x 20480), NEAREST sample at master cell centres.
-  koppen.u8     Beck 2023 1991-2020 1 km (43200 x 21600), 1..30, 0 = ocean; MODE of the
-                2x2 source block that exactly tiles each master cell, ignoring 0 unless the
-                whole block is 0 (ties -> lowest class id).  quick = mode of 16x16.
   ne2_rgb.u8    Natural Earth II (NE2_HR_LC) H x W x 3, read straight from the zip
                 (/vsizip/); it is natively on the master grid; quick = area mean 8x8.
 Polygon coverages use lib/rasterize.py (exact centre-sampled scanline, non-zero winding,
 ss x ss supersample; ss=2 full, 4 quick).  See that file for the antimeridian handling.
 
 Also writes masters.json (shape, dtype, source, date, sha256, min/max, notes; the GIBS time
-and Koppen member actually used), a 2048x1024 quicklook per master in
+actually used), a 2048x1024 quicklook per master in
 scripts/.cache/quicklook/master_<name>.png (quick run: master_quick_<name>.png) and READY.
 
 Usage:  master_build.py --quick            # quick masters + quick/READY
@@ -57,13 +54,12 @@ ROOT = Path(__file__).resolve().parents[2]
 CACHE = ROOT / "scripts/.cache"
 ETOPO = CACHE / "ETOPO_2022_v1_60s_N90W180_surface.tif"
 NE2_ZIP = CACHE / "ne/NE2_HR_LC.zip"
-KOPPEN_DIR = CACHE / "koppen"
 GIBS_DIR = CACHE / "gibs"
 QL_DIR = CACHE / "quicklook"
 FULL = (21600, 10800)
 QUICK = (2700, 1350)
 ORDER = ["elev_m", "land", "lakes", "glacier", "iceshelf", "playas", "reefs", "rivers",
-         "igbp", "koppen", "ne2_rgb"]
+         "igbp", "ne2_rgb"]
 FILES = {"elev_m": "elev_m.i16.npy", "ne2_rgb": "ne2_rgb.u8.npy"}
 T0 = time.time()
 
@@ -340,30 +336,6 @@ def _block_mode(a: np.ndarray, g: int, ncls: int = 31) -> np.ndarray:
     return cnt.argmax(-1).astype(np.uint8)
 
 
-def build_koppen(c: Ctx) -> dict:
-    import rasterio
-    ks = json.loads((KOPPEN_DIR / "source.json").read_text())
-    p = ROOT / ks["file"]
-    with rasterio.open(p) as d:
-        Wk, Hk = d.width, d.height
-        tr = d.transform
-        assert abs(tr.c + 180) < 1e-9 and abs(tr.f - 90) < 1e-9, tr
-        g = Wk // c.W
-        assert g * c.W == Wk and g * c.H == Hk, (Wk, Hk, c.W)
-        out = c.new("koppen", (c.H, c.W), np.uint8)
-        band = max(1, 4096 // g)
-        for j0 in range(0, c.H, band):
-            j1 = min(c.H, j0 + band)
-            a = d.read(1, window=((j0 * g, j1 * g), (0, Wk)))
-            a = np.where(a > 30, 0, a).astype(np.uint8)
-            out[j0:j1] = _block_mode(a, g)
-    c.commit("koppen", out)
-    return {"source": "Beck et al. 2023 Koppen-Geiger 1 km, figshare 21789074 (CC BY 4.0)",
-            "date": "1991-2020", "koppen_member": ks["member"], "koppen_zip": ks["zip"],
-            "notes": f"{Wk}x{Hk} -> mode of {g}x{g} source block per master cell (exact tiling), "
-                     "0 ignored unless the whole block is 0, ties -> lowest id; 1..30 Beck order, 0 ocean"}
-
-
 def build_ne2(c: Ctx) -> dict:
     import rasterio
     path = f"/vsizip/{NE2_ZIP}/NE2_HR_LC.tif"
@@ -386,19 +358,6 @@ def build_ne2(c: Ctx) -> dict:
 
 
 # ============================================================================ quicklooks
-def _koppen_lut() -> np.ndarray:
-    lut = np.zeros((256, 3), np.uint8)
-    lut[0] = (22, 34, 56)
-    leg = KOPPEN_DIR / "legend.txt"
-    if leg.exists():
-        import re
-        for line in leg.read_text(encoding="utf-8", errors="replace").splitlines():
-            m = re.match(r"\s*(\d+):\s+\S+.*\[(\d+) (\d+) (\d+)\]", line)
-            if m:
-                lut[int(m.group(1))] = [int(m.group(k)) for k in (2, 3, 4)]
-    return lut
-
-
 def _igbp_lut() -> np.ndarray:
     lut = np.zeros((256, 3), np.uint8)
     lut[0] = (0, 0, 0)
@@ -473,8 +432,6 @@ def quicklook(c: Ctx, name: str) -> Path:
         img = np.clip(np.rint(_mean_down(a)), 0, 255).astype(np.uint8)
     elif name == "igbp":
         img = _igbp_lut()[_nearest_down(a)]
-    elif name == "koppen":
-        img = _koppen_lut()[_nearest_down(a)]
     elif name in ("rivers", "reefs"):
         m = _max_down(a)
         land = _mean_down(c.load("land")) if (c.out / fname("land")).exists() else np.zeros(m.shape)
@@ -526,7 +483,6 @@ def run_checks(c: Ctx) -> list[tuple[str, bool, str]]:
     chk("ETOPO min near Challenger Deep < -10500", cd < (-8000 if q else -10500), f"{cd} m" + (" (quick threshold -8000)" if q else ""))
 
     ig = c.load("igbp")
-    kp = c.load("koppen")
     w = area_weights(H)
 
     def frac_on_land(fn, exclude_antarctica=False):
@@ -546,8 +502,6 @@ def run_checks(c: Ctx) -> list[tuple[str, bool, str]]:
     ig0 = frac_on_land(lambda j0, j1: np.asarray(ig[j0:j1]) == 0)
     chk("IGBP nodata (0 or 17 water) on land < 3%", ign < 0.03,
         f"{ign*100:.2f}% (class 0 only {ig0*100:.2f}%; excl. Antarctica {ign_n*100:.2f}%)")
-    k0 = frac_on_land(lambda j0, j1: np.asarray(kp[j0:j1]) == 0)
-    chk("Koppen class 0 on land < 2%", k0 < 0.02, f"{k0*100:.2f}%")
 
     rv = c.load("rivers")
     # The Nile at 25N runs at ~32.87E (Edfu); the spec's 32.6E is ~27 km west, so search
@@ -558,16 +512,15 @@ def run_checks(c: Ctx) -> list[tuple[str, bool, str]]:
     chk("Rivers: Nile pixels near 25N 32.6E", nile > 0 and nile9 > 0,
         f"max {nile} within {rr}px of 32.6E; max {nile9} within 2px of 32.9E")
 
-    pts = [("Sahara (23N,12E)", 23, 12, 4, 16), ("Amazon (-3,-60)", -3, -60, 1, 2),
-           ("Greenland (72N,-40)", 72, -40, 30, 15)]
+    pts = [("Sahara (23N,12E)", 23, 12, 16), ("Amazon (-3,-60)", -3, -60, 2),
+           ("Greenland (72N,-40)", 72, -40, 15)]
     # Point values are reported; IGBP is judged on the MODE of a 15x15 master window
     # (~28 km) because (-3,-60) is Manaus (IGBP 13 urban) at 1 arc-minute.
     rw = max(1, 7 * W // 21600)
-    for nm, la, lo, kexp, iexp in pts:
-        kv, iv = int(_at(kp, la, lo, W, H)), int(_at(ig, la, lo, W, H))
+    for nm, la, lo, iexp in pts:
+        iv = int(_at(ig, la, lo, W, H))
         u, cnt = np.unique(_win(ig, la, lo, W, H, rw), return_counts=True)
         imode = int(u[cnt.argmax()])
-        chk(f"{nm} Koppen={kexp}", kv == kexp, f"koppen {kv}")
         chk(f"{nm} IGBP={iexp}", imode == iexp, f"igbp window mode {imode} (point {iv})")
     # antimeridian / seam sanity: land coverage continuity across lon 180 at Chukotka & Fiji
     for nm, la in (("Chukotka 66N", 66.5), ("Fiji -16.6", -16.6), ("Antarctica -80", -80.0)):
@@ -603,7 +556,6 @@ def main() -> None:
               ("polys", ["land", "lakes", "iceshelf", "glacier", "playas"], build_polys),
               ("lines", ["rivers", "reefs"], build_lines),
               ("igbp", ["igbp"], build_igbp),
-              ("koppen", ["koppen"], build_koppen),
               ("ne2_rgb", ["ne2_rgb"], build_ne2)]
     walls = man.get("wall_s", {})
     for gname, names, fn in groups:
@@ -635,12 +587,10 @@ def main() -> None:
         "grid": {"W": c.W, "H": c.H, "row0": "north",
                  "cell_centre": f"lon=-180+(i+.5)*360/{c.W}, lat=90-(j+.5)*180/{c.H}"},
         "gibs_time": man["files"].get("igbp", {}).get("gibs_time"),
-        "koppen_member": man["files"].get("koppen", {}).get("koppen_member"),
         "credits": {
             "etopo": "ETOPO 2022 (NOAA NCEI), doi:10.25921/fd45-gt74",
             "natural_earth": "Natural Earth (public domain)",
             "modis": "Land cover: NASA MODIS MCD12Q1 v061 via NASA GIBS",
-            "koppen": "Climate: Koppen-Geiger, Beck et al. 2023, Sci. Data 10:724 (CC BY 4.0)",
         },
     })
     missing = [n for n in ORDER if n not in man["files"] or not (c.out / fname(n)).exists()]

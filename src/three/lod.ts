@@ -72,17 +72,9 @@ export const VIEW_GATES = {
   monumentsKm: 1600,
   placeLabelsKm: 2500,
   treesKm: 1400,
-  /** tilt ramp: 0 above, TILT_MAX[tier] at/below */
-  tiltStartKm: 2500,
-  tiltFullKm: 900,
 } as const
 
 /** True when the theme's view controls should show (travel only; caller checks travelIn > 0.55). */
 export function viewControlsVisible(lod: LodBus): boolean {
   return lod.zoom01 > VIEW_GATES.viewControlsZoom01
-}
-
-/** Tilt target for a view span: TILT_MAX · smoothstep(2500, 900, viewKm). */
-export function tiltForViewKm(viewKm: number, tiltMax: number): number {
-  return tiltMax * smoothstep(VIEW_GATES.tiltStartKm, VIEW_GATES.tiltFullKm, viewKm)
 }

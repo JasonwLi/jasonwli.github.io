@@ -5,7 +5,7 @@
 //
 // Reads every literal colour custom property in src/styles/tokens.css (oklch(),
 // with optional / alpha, or #hex), converts it to 8-bit sRGB, and asserts the
-// twin in src/theme/tokens.ts (kebab -> camel: --gilt-2 -> gilt2) agrees within
+// twin in src/theme/tokens.ts (kebab -> camel: --paper-2 -> paper2) agrees within
 // 1 LSB per channel. Also: no colour is out of the sRGB gamut (so no browser
 // gamut mapping can drift from three.js), the TS-only aliases equal their
 // targets, labelClimateAlpha / landCapL / seaL match --label-climate's alpha,
@@ -89,8 +89,8 @@ export function readTsTokens(file = TOKENS_TS) {
 
 const camel = (cssName) => cssName.replace(/^--/, '').replace(/-([a-z0-9])/g, (_, c) => c.toUpperCase())
 
-/** TS-only F0 contract aliases -> the CSS token they mirror */
-const TS_ALIASES = { giltDim: '--gilt-2', silverDim: '--silver-3', inkOnLand: '--label-land', seaLabel: '--label-sea' }
+/** TS-only aliases -> the CSS token they mirror (none in the current palette) */
+const TS_ALIASES = {}
 
 function main() {
   const css = readCssTokens()

@@ -3,7 +3,7 @@
  * rose, lying on the sea surface, drawn analytically in the fragment shader (no texture, so
  * every line stays crisp at any zoom):
  *
- *  - the ROSE: an engraved 32-point wind rose in cut lines only (Brass Is Cut): the eight
+ *  - the ROSE: an engraved 32-point wind rose in cut lines only (gilt is a line, never a fill): the eight
  *    winds (cardinals longer, in gilt; intercardinals in tempered brass), eight half winds
  *    and sixteen quarter winds as kite outlines with their spines, the points stacked like
  *    an engraving (a lower point's lines are hidden inside the points above it), a ring
@@ -300,10 +300,10 @@ export function makePortolanMaterial(mask: THREE.Texture): THREE.ShaderMaterial 
       uCap: { value: CAP_RAD },
       uDebugMask: { value: 0 },
       uLift: { value: 0.0006 },
-      cGilt: { value: c(tokens.gilt) },
-      cGilt2: { value: c(tokens.gilt2) },
-      cWorn: { value: c(tokens.giltWorn) },
-      cIncise: { value: c(tokens.incise) },
+      cGilt: { value: c(tokens.chartBrass) },
+      cGilt2: { value: c(tokens.chartBrass2) },
+      cWorn: { value: c(tokens.chartBrassWorn) },
+      cIncise: { value: c(tokens.halo) },
     },
   })
 }

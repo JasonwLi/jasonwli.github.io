@@ -1,53 +1,32 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { LazyMotion, domAnimation } from 'motion/react'
 import { GlobeScene } from './three/GlobeScene'
-import { Nav } from './sections/Nav'
-import { Hero } from './sections/Hero'
-import { Work } from './sections/Work'
-import { Travel } from './sections/Travel'
-import { Footer } from './sections/Footer'
+import { ErrorBoundary } from './ui/ErrorBoundary'
 import { useSite } from './state/store'
-import { useLenis } from './hooks/useLenis'
-import './styles/site.css'
 
-// The static SVG globe (no WebGL2, ?gstyle=svg, or after a second WebGL context
-// loss): a lazy chunk, so the 128 KB coastline JSON never rides in the entry bundle.
-const FallbackGlobe = lazy(() => import('./art/FallbackGlobe'))
-// The lightbox is needed only once a photograph is opened: its own chunk, fetched
-// when a gallery opens (so the first open never waits) and mounted from then on.
-const loadLightbox = () => import('./sections/Lightbox')
+// The photo viewer is needed only once a pin is pressed: its own chunk, fetched when the
+// pointer first settles on a pin (so the press never waits) and mounted from then on.
+const loadLightbox = () => import('./hud/Lightbox')
 const Lightbox = lazy(() => loadLightbox().then((m) => ({ default: m.Lightbox })))
 
 function LightboxMount() {
-  const active = useSite((s) => s.active)
+  const hovered = useSite((s) => s.hovered)
   const open = useSite((s) => s.lightbox) !== null
   const [mounted, setMounted] = useState(false)
   useEffect(() => {
-    if (active) void loadLightbox()
-  }, [active])
+    if (hovered) void loadLightbox().catch(() => {})
+  }, [hovered])
   if (open && !mounted) setMounted(true)
   return mounted ? (
-    <Suspense fallback={null}>
-      <Lightbox />
-    </Suspense>
+    // the viewer's chunk failing must not take the globe with it
+    <ErrorBoundary onError={() => useSite.getState().setLightbox(null)}>
+      <Suspense fallback={null}>
+        <Lightbox />
+      </Suspense>
+    </ErrorBoundary>
   ) : null
 }
-
-function webglAvailable() {
-  try {
-    const c = document.createElement('canvas')
-    // three r185's WebGLRenderer needs WebGL2: WebGL1-only browsers get the SVG globe
-    const gl = c.getContext('webgl2')
-    // hand the probe context straight back so the real canvas never competes with it
-    gl?.getExtension('WEBGL_lose_context')?.loseContext()
-    return !!gl
-  } catch {
-    return false
-  }
-}
-const svgGlobe =
-  typeof window !== 'undefined' &&
-  (new URLSearchParams(window.location.search).get('gstyle') === 'svg' || !webglAvailable())
 
 function usePrefersReducedMotion() {
   const [reduced, setReduced] = useState(
@@ -62,30 +41,30 @@ function usePrefersReducedMotion() {
   return reduced
 }
 
-export default function App() {
+/**
+ * The live globe, mounted inside Home's globe box (src/main.tsx). `onLive` fires once the
+ * globe is painted and can take over from the still; `onFailed` when it cannot go on (a
+ * chunk gone after a deploy, a shader the GPU refuses, the WebGL context lost twice): the
+ * globe unmounts and the page keeps its still.
+ */
+export default function App({ onLive, onFailed }: { onLive: () => void; onFailed: () => void }) {
   const reducedMotion = usePrefersReducedMotion()
-  useLenis(!reducedMotion)
-  const [fallback, setFallback] = useState(svgGlobe)
+  const [failed, setFailed] = useState(false)
+  useEffect(() => {
+    if (failed) onFailed()
+  }, [failed, onFailed])
 
-  // m.* components + the domAnimation feature set (opacity/transform, exit, inView):
-  // the full motion component's ~40 KB of features never ship
+  // m.* components + the domAnimation feature set (opacity/transform, exit): the full
+  // motion component's ~40 KB of features never ship
   return (
     <LazyMotion features={domAnimation} strict>
-      {fallback ? (
-        <Suspense fallback={null}>
-          <FallbackGlobe />
-        </Suspense>
-      ) : (
-        <GlobeScene reducedMotion={reducedMotion} onContextFailed={() => setFallback(true)} />
+      {!failed && (
+        <ErrorBoundary onError={() => setFailed(true)} fallback={null}>
+          <GlobeScene reducedMotion={reducedMotion} onLive={onLive} onContextFailed={() => setFailed(true)} />
+        </ErrorBoundary>
       )}
-      <Nav reducedMotion={reducedMotion} />
-      <main>
-        <Hero reducedMotion={reducedMotion} />
-        <Work />
-        <Travel />
-        <Footer />
-      </main>
-      <LightboxMount />
+      {/* the viewer covers the window: outside the globe's box, which clips what is in it */}
+      {createPortal(<LightboxMount />, document.body)}
     </LazyMotion>
   )
 }

@@ -70,6 +70,35 @@ class Cfg:
         return QL_DIR / (f"paint_quick_{name}.png" if self.quick else f"paint_{name}.png")
 
 
+def igbp_filled(cfg: "Cfg", land, lakes):
+    """MODIS land cover with its gaps on land (0, and 17 water) filled from the nearest class."""
+    p = cfg.out / "fill" / "igbp_filled.u8.npy"
+    if p.exists():
+        return np.load(p, mmap_mode="r")
+    t = time.time()
+    g = load_master("igbp.u8", cfg.quick)
+    h = g.shape[0]
+    bad = np.empty(g.shape, bool)
+    tgt = np.empty(g.shape, bool)
+    for r0 in range(0, h, 1350):
+        r1 = min(h, r0 + 1350)
+        gg = np.asarray(g[r0:r1])
+        bad[r0:r1] = (gg == 0) | (gg == 17)
+        lwl = np.maximum(np.asarray(land[r0:r1]), np.asarray(lakes[r0:r1])) >= 1
+        tgt[r0:r1] = bad[r0:r1] & lwl
+    n = int(tgt.sum())
+    near = fill_nearest_equirect(g, bad, band=1350 if not cfg.quick else 338,
+                                 margin=200 if not cfg.quick else 50)
+    out = np.array(g, copy=True)
+    out[tgt] = near[tgt]
+    print(f"  igbp fill: {n} land px were 0/17 -> {int((tgt & ((out == 0) | (out == 17))).sum())} left "
+          f"({time.time() - t:.0f}s)")
+    p.parent.mkdir(parents=True, exist_ok=True)
+    np.save(p, out)
+    del near, bad, tgt, out
+    return np.load(p, mmap_mode="r")
+
+
 class Masters:
     def __init__(self, cfg: Cfg):
         q = cfg.quick
@@ -81,39 +110,15 @@ class Masters:
         self.iceshelf = load_master("iceshelf.u8", q)
         self.playas = load_master("playas.u8", q)
         self.ne2 = load_master("ne2_rgb.u8", q)
-        kp = cfg.phys / "fill" / "koppen_filled.u8.npy"
+        kp = cfg.phys / "fill" / "zone.u8.npy"  # our own climate zones (bake_climate.py)
         if not kp.exists():
-            raise SystemExit(f"missing {kp}: run bake_physical.py first (D2)")
+            raise SystemExit(f"missing {kp}: run bake_climate.py first")
         self.koppen = np.load(kp, mmap_mode="r")
         self.igbp = self._igbp_filled()
         self.slope = self._slope()
 
     def _igbp_filled(self):
-        p = self.cfg.out / "fill" / "igbp_filled.u8.npy"
-        if p.exists():
-            return np.load(p, mmap_mode="r")
-        t = time.time()
-        g = load_master("igbp.u8", self.cfg.quick)
-        h = g.shape[0]
-        bad = np.empty(g.shape, bool)
-        tgt = np.empty(g.shape, bool)
-        for r0 in range(0, h, 1350):
-            r1 = min(h, r0 + 1350)
-            gg = np.asarray(g[r0:r1])
-            bad[r0:r1] = (gg == 0) | (gg == 17)
-            lwl = np.maximum(np.asarray(self.land[r0:r1]), np.asarray(self.lakes[r0:r1])) >= 1
-            tgt[r0:r1] = bad[r0:r1] & lwl
-        n = int(tgt.sum())
-        near = fill_nearest_equirect(g, bad, band=1350 if not self.cfg.quick else 338,
-                                     margin=200 if not self.cfg.quick else 50)
-        out = np.array(g, copy=True)
-        out[tgt] = near[tgt]
-        print(f"  igbp fill: {n} land px were 0/17 -> {int((tgt & ((out == 0) | (out == 17))).sum())} left "
-              f"({time.time() - t:.0f}s)")
-        p.parent.mkdir(parents=True, exist_ok=True)
-        np.save(p, out)
-        del near, bad, tgt, out
-        return np.load(p, mmap_mode="r")
+        return igbp_filled(self.cfg, self.land, self.lakes)
 
     def _slope(self):
         p = self.cfg.out / "fill" / "slope_deg.u8.npy"

@@ -1,5 +1,8 @@
 {
   "entryGzKB": 365,
   "maxLazyChunkGzKB": 160,
-  "totalJsGzKB": 650
+  "totalJsGzKB": 650,
+  "textPageGzKB": 10,
+  "horizonImageKB": 320,
+  "homeDocGzKB": 12
 }

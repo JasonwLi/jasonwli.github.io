@@ -1,9 +1,9 @@
 /**
- * Instrument anchors (I1). Runs in the Instrument frame (priority −2) after
+ * Globe anchors. Runs in the Instrument frame (priority −2) after
  * CameraRig (−3) has settled the pose, the camera and the disc (measureDisc →
  * globeState.centerPx/radiusPx, the TRUE silhouette R = f·Rw/√(d²−Rw²)), and after
- * updatePinsPx. Writes globeState.anchors for the DOM overlay (T1c), which owns
- * every timeline; I1 supplies raw signals only.
+ * updatePinsPx. Writes globeState.anchors for the DOM overlay (src/hud), which owns
+ * every timeline; this file supplies raw signals only.
  *
  * Angle conventions: CSS screen space, radians, 0 = +x, clockwise positive
  * (so −π/2 is 12 o'clock). lambdaC/phiC are geographic degrees.
@@ -16,39 +16,20 @@ import { globeState, type InstrumentAnchors } from '../globeState'
 import { useSite } from '../../state/store'
 import { locations } from '../../data/travel'
 import { pinFacing } from './pinsPx'
-import { limbOpacityAt } from '../../theme/choreography'
-import { smoothstep } from '../lod'
+import { MOBILE_MAX_W, RIM_PX } from '../../theme/choreography'
 
-/**
- * Limb geometry: constant CSS px offsets beyond the silhouette R (theme 'globe
- * instrument'). T1c draws the limb from this table so the overlay registers
- * with the anchors. compact applies below compactBelowR (phones, the parked work
- * globe), with a 4 px hysteresis on the way back up.
- */
-export const LIMB = {
-  full: { seat: 3, fillet: 12, fillet2: 14, numerals: 24, tickIn: 33, tickOut: 44, rim: 48, fiducial: 54 },
-  compact: { seat: 3, fillet: 6, fillet2: 7, numerals: 13, tickIn: 20, tickOut: 28, rim: 28, fiducial: 34 },
-  compactBelowR: 220,
-} as const
-export type LimbGeometry = (typeof LIMB)['full'] | (typeof LIMB)['compact']
-
-/** Breakpoint where the layout collapses to the phone column (matches CameraRig / site.css). */
-export const MOBILE_MAX_W = 860
-/** Free area height fraction on the phone travel layout (globe band = top 52vh). */
-export const PHONE_TRAVEL_BAND = 0.52
-
-/** Live instrument layout, updated every frame with the anchors (read-only for consumers). */
-export const instrumentLayout = {
-  compact: false,
-  limb: LIMB.full as LimbGeometry,
-  /** the free rect the limb must fit in and the neatline insets from (CSS px) */
-  free: { x0: 0, y0: 0, x1: 1, y1: 1 },
-  mobile: false,
+function smoothstep(e0: number, e1: number, x: number) {
+  const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)))
+  return t * t * (3 - 2 * t)
 }
 
-/** Limb table for a silhouette radius (no hysteresis; the live choice is instrumentLayout.limb). */
-export function limbFor(radiusPx: number, mobile = false): LimbGeometry {
-  return mobile || radiusPx < LIMB.compactBelowR ? LIMB.compact : LIMB.full
+export { MOBILE_MAX_W, RIM_PX }
+
+/** Live layout, updated every frame with the anchors (read-only for consumers). */
+export const instrumentLayout = {
+  /** the globe's room: the labels, wisps and the deep-zoom frame keep inside it (CSS px) */
+  free: { x0: 0, y0: 0, x1: 1, y1: 1 },
+  mobile: false,
 }
 
 const HOLD_FRAC = 0.08
@@ -58,11 +39,7 @@ const OCCULT_FACING = 0.05
 const ARC_SAMPLES = 64
 const ARC_TO_NEAT = 0.2
 const ARC_BACK = 0.28
-const READOUT_W = 190
 const DEG = Math.PI / 180
-const B40 = (40 - 90) * DEG
-const B320 = (320 - 90) * DEG
-const B180 = (180 - 90) * DEG
 
 const _cam = new THREE.Vector3()
 const _c = new THREE.Vector3()
@@ -70,7 +47,6 @@ const _q = new THREE.Quaternion()
 const _local = new THREE.Vector3()
 const _activePx: [number, number] = [0, 0]
 const _hoverPx: [number, number] = [0, 0]
-const _limbMarkPx: [number, number] = [0, 0]
 const lastPose = new Float64Array(23)
 const lastActivePx: [number, number] = [0, 0]
 let lastActiveIdx = -1
@@ -80,13 +56,6 @@ let armed = true
 
 function wrapPi(a: number) {
   return Math.atan2(Math.sin(a), Math.cos(a))
-}
-
-/** Theme fit rule: the 190 px readout hung 16+20 px outside the rim at bearing ang stays in the free rect. */
-function readoutFits(ang: number, cx: number, rimR: number, F: { x0: number; x1: number }): boolean {
-  const rx = cx + Math.cos(ang) * rimR
-  const x0 = Math.cos(ang) >= 0 ? rx + 36 : rx - 36 - READOUT_W
-  return x0 >= F.x0 + 24 && x0 + READOUT_W <= F.x1 - 8
 }
 
 function poseSlot(i: number, v: number): boolean {
@@ -100,7 +69,7 @@ export function updateAnchors(
   camera: THREE.Camera,
   outer: THREE.Object3D,
   inner: THREE.Object3D,
-  viewport: { w: number; h: number; freeLeftPx: number },
+  viewport: { w: number; h: number; freeLeftPx: number; freeTopPx: number; freeBottomPx: number },
   reducedMotion: boolean,
 ): void {
   const g = globeState
@@ -113,17 +82,15 @@ export function updateAnchors(
   a.radiusPx = R
   a.silhouetteRpx = R
 
-  // ——— layout: free rect and limb table ———
+  // ——— layout: the globe's room (CameraRig measured it into the viewport) ———
   const L = instrumentLayout
   const mobile = viewport.w <= MOBILE_MAX_W || g.isPhone
   L.mobile = mobile
   L.free.x0 = viewport.freeLeftPx
-  L.free.y0 = 0
+  L.free.y0 = viewport.freeTopPx
   L.free.x1 = viewport.w
-  L.free.y1 = mobile && g.travelIn > 0.5 ? viewport.h * PHONE_TRAVEL_BAND : viewport.h
-  L.compact = mobile || (L.compact ? R < LIMB.compactBelowR + 4 : R < LIMB.compactBelowR)
-  L.limb = L.compact ? LIMB.compact : LIMB.full
-  const rimR = R + L.limb.rim
+  L.free.y1 = viewport.freeBottomPx > viewport.freeTopPx ? viewport.freeBottomPx : viewport.h
+  const rimR = R + RIM_PX
 
   // ——— camera / pose change detection (neatline sampling gate) ———
   const m = camera.matrixWorld.elements
@@ -171,14 +138,11 @@ export function updateAnchors(
     a.activeVisible = px[ai * 4 + 2]
     a.activeFacing = pinFacing(ai)
     a.activeOcculted = a.activeFacing < OCCULT_FACING
-    // alidade: raw bearing every frame (inherits the globe's damping), held near the
-    // centre. Far side: the projected point's direction from the centre.
+    // bearing of the pin from the globe's centre, held near the centre
     const dx = x - cx
     const dy = y - cy
     if (Math.hypot(dx, dy) >= HOLD_FRAC * R) a.alidadeAngle = Math.atan2(dy, dx)
-    _limbMarkPx[0] = cx + Math.cos(a.alidadeAngle) * rimR
-    _limbMarkPx[1] = cy + Math.sin(a.alidadeAngle) * rimR
-    a.limbMarkPx = _limbMarkPx
+    a.limbMarkPx = null
     // settled: pin screen speed < 20 px/s for 120 ms
     const now = performance.now()
     const speed = haveLastActive && dt > 0 ? Math.hypot(x - lastActivePx[0], y - lastActivePx[1]) / dt : Infinity
@@ -233,35 +197,21 @@ export function updateAnchors(
   else a.limbStage = a.visibleArcFrac < ARC_TO_NEAT ? 'neatline' : 'arc'
   a.fiducialAngle = a.limbStage === 'full' || inside === 0 ? -Math.PI / 2 : Math.atan2(sy, sx)
 
-  // ——— sight bearing (theme fit rule): β 40°, else 320°, else 180° (one line below) ———
-  if (readoutFits(B40, cx, rimR, F)) {
-    a.sightBearing = B40
-    a.readoutSide = 'rim'
-  } else if (readoutFits(B320, cx, rimR, F)) {
-    a.sightBearing = B320
-    a.readoutSide = 'rim'
-  } else {
-    a.sightBearing = B180
-    a.readoutSide = 'below'
-  }
+  // ——— the posted place rests at the centre of the disc (controls.flyTo) ———
+  a.sightBearing = -Math.PI / 2
+  a.readoutSide = 'rim'
 
-  // ——— per-section signals ———
+  // ——— page signals: one screen, the globe is always in hand ———
   const travel = g.travelIn
-  const work = g.workIn * (1 - travel)
-  // one source of truth: the theme's scroll-coupled rule (the overlay reads the same function)
-  a.limbOpacity = limbOpacityAt(g)
-  // lod.limbFade agrees with the overlay: the limb fades by limb stage only (neatline = 0)
+  a.limbOpacity = 0
+  // deep zoom: the silhouette has left the room
   g.lod.limbFade = a.limbStage === 'neatline' ? 0 : 1
-  // pins 10 px in hero/travel, 7 px in work; 7 px on the small phone hero globe too
-  // (finish review: Europe/Egypt read as one mass), back to 10 px as travel comes in
-  const phoneHero = g.isPhone ? 1 - travel : 0
-  a.pinScale = (1 - 0.3 * work) * (1 - 0.3 * phoneHero * (1 - work))
-  // route: hero 0.55, work follows dim, travel 1; Climate ×0.6
-  // contact: the course line recedes to a whisper with the dimmed globe (restraint)
-  const foot = smoothstep(0, 0.6, g.footIn)
-  a.routeOpacity = (0.55 * (1 - travel) * (1 - g.dim) + travel) * (1 - 0.4 * g.modeMix) * (1 - 0.85 * foot)
+  // pins are drawn in screen px: on a small globe (a phone's band) they shrink with it
+  a.pinScale = 0.64 + 0.36 * smoothstep(150, 290, R)
+  // the course line: full on Terrain, receding under the climate paint
+  a.routeOpacity = 1 - 0.4 * g.modeMix
 
-  // ——— travel arm: one-shot engrave trigger at 0.5 upward, re-armed below 0.2 ———
+  // ——— one-shot arm once the globe is on the page ———
   if (armed && travel > 0.5) {
     armed = false
     a.travelArmed = true

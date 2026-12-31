@@ -159,7 +159,7 @@ export const globeState = {
   /** last known pointer (client px), updated on pointermove/pointerdown; hit tests re-run every frame */
   pointer: { x: -1, y: -1, inCanvas: false, overUi: false },
   wheelOwner: 'page' as 'page' | 'globe',
-  viewport: { w: 1, h: 1, freeLeftPx: 0 },
+  viewport: { w: 1, h: 1, freeLeftPx: 0, freeTopPx: 0, freeBottomPx: 1 },
   /** 4 floats per location (locations order): x, y (CSS px), visible 0..1, pickRadiusPx */
   pinsPx: new Float32Array(0),
   lod: { ...LOD_DEFAULT } as LodBus,

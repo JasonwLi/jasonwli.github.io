@@ -7,7 +7,7 @@ Outputs (scripts/data/bake/physical/, or .../physical/quick/ with --quick):
   cube/koppenIdx_{512,1024}_{face}.png  class*8 gray-in-RGB (mode resample, 0 = ocean)
   eq/lowdata_{2048x1024,1024x512}.png   R coast SDF, G bathy, B snow
   eq/height_2048x1024.u16 (+ .png quicklook)  uint16 LE metres, land >= 0, ocean 0
-  fill/koppen_filled.u8.npy      Köppen with 0-on-land nearest-filled (full masters only)
+  (reads fill/zone.u8.npy, the climate zones bake_climate.py models from the masters)
 Quicklooks: scripts/.cache/quicklook/phys_<layer>.png (equirect reprojections of the cubes).
 
 Rules: GL cube table (lib/cube.py), faces row 0 = top; equirect row 0 = north, cell centres;
@@ -38,7 +38,7 @@ from lib.cube import FACES, dirs_to_latlon as dirs_to_latlon_, dirs_to_face_uv, 
 from lib.equirect import equirect_latlon, sample  # noqa: E402
 from lib.faces import (  # noqa: E402
     area_face, box_reduce, crop, cube_to_equirect, equirect_signed_distance_km, face_band_dirs,
-    face_distance_km, face_signed_distance_km, face_texel_arc_km, fill_nearest_equirect, mode_reduce,
+    face_distance_km, face_signed_distance_km, face_texel_arc_km, mode_reduce,
     sample_face, seam_report, R_KM,
 )
 from lib.io import gray_to_rgb, load_master, load_rgb, save_png_rgb, to_u8  # noqa: E402
@@ -83,38 +83,13 @@ class Masters:
         self.lakes = load_master("lakes.u8", q)
         self.glacier = load_master("glacier.u8", q)
         self.iceshelf = load_master("iceshelf.u8", q)
-        self.koppen = self._koppen_filled(cfg)
+        self.koppen = self._zones(cfg)
 
-    def _koppen_filled(self, cfg: Cfg) -> np.ndarray:
-        """Köppen with 0 on land (incl. lakes) replaced by the nearest valid class (HANDOFF D1)."""
-        path = cfg.out / "fill" / "koppen_filled.u8.npy"
-        if path.exists():
-            return np.load(path, mmap_mode="r")
-        k = load_master("koppen.u8", cfg.quick)
-        t = time.time()
-        # land-with-lakes in bands to keep memory small
-        h = k.shape[0]
-        inv = np.empty(k.shape, bool)
-        for r0 in range(0, h, 1350):
-            r1 = min(h, r0 + 1350)
-            lwl = np.maximum(np.asarray(self.land[r0:r1]), np.asarray(self.lakes[r0:r1])) >= 128
-            inv[r0:r1] = lwl & (np.asarray(k[r0:r1]) == 0)
-        n_inv = int(inv.sum())
-        # sources = any non-zero Köppen; EDT input "invalid" = Köppen == 0 (ocean or gap)
-        zero = np.empty(k.shape, bool)
-        for r0 in range(0, h, 1350):
-            r1 = min(h, r0 + 1350)
-            zero[r0:r1] = np.asarray(k[r0:r1]) == 0
-        filled = np.array(k, copy=True)
-        # fill only the land gaps: run the nearest-valid search over the zero mask, keep land gaps
-        near = fill_nearest_equirect(k, zero, band=1350 if not cfg.quick else 338, margin=160 if not cfg.quick else 40)
-        filled[inv] = near[inv]
-        del near, zero
-        left = int((inv & (filled == 0)).sum())
-        print(f"  koppen fill: {n_inv} land px had class 0 -> {left} left ({time.time() - t:.0f}s)")
-        path.parent.mkdir(parents=True, exist_ok=True)
-        np.save(path, filled)
-        del inv
+    def _zones(self, cfg: Cfg) -> np.ndarray:
+        """Our own climate zones, one class per master pixel (bake_climate.py, lib/climate.py)."""
+        path = cfg.out / "fill" / "zone.u8.npy"
+        if not path.exists():
+            raise SystemExit(f"missing {path}: run bake_climate.py first")
         return np.load(path, mmap_mode="r")
 
 
@@ -133,7 +108,7 @@ def smoothstep(e0, e1, x):
     return t * t * (3 - 2 * t)
 
 
-# Köppen base snow potential (plan D2 hydro.B), index 0..30 (Beck 2023 class order)
+# base snow potential by climate zone (plan D2 hydro.B), index 0..30 (lib/climate.py CODES)
 KOPPEN_SNOW = np.zeros(32, np.float32)
 _K = {
     "EF": (30, 1.0), "ET": (29, 0.85), "Dfd": (28, 0.8), "Dwd": (24, 0.8),

@@ -26,6 +26,7 @@ export const look = {
   /** monument face tones (finish review): the relief paint's warm light and cool shade hues */
   monumentWarm: '#e2c99a', // oklch(0.84 0.060 82) sunlit ochre
   monumentCool: '#5f7290', // oklch(0.54 0.050 258) blued shade
+  monumentEarth: '#8f7f52', // oklch(0.60 0.065 92) the land's mid olive-ochre, thrown up the walls
   /**
    * life on the map (life/Life.tsx): volcano smoke, waterfall mist, cloud wisps. Whites are
    * capped at OKLab L 0.80 so nothing glares on the dark page; shades take the steel's blue.

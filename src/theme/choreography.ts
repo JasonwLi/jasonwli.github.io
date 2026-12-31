@@ -1,166 +1,99 @@
 /**
- * Scroll choreography table (T1a; critique 13). C1's CameraRig reads
- * `choreography` automatically and damps toward each entry (λ 8), lerping
- * hero -> work by workIn, -> travel by travelIn and dimming by footIn.
+ * Where the globe sits: the horizon.
  *
- * Each entry is the zoom-0 silhouette the theme wants on screen, in CSS px:
- * centre, radius R, dim (0..1), pin scale (1 = 10 px photo pin) and the limb's
- * resting opacity in that section. The scroll-coupled limb fades between
- * sections are pure functions in `limbOpacityAt` (T1c's overlay calls it).
+ * The site has one picture, the globe seen from far out with its limb crossing the page.
+ * On About and Contact it is a still (public/horizon.avif, .webp); on Home the same view is
+ * live. Both come from one camera pose in one frame, HORIZON below: the still was
+ * photographed in that frame (scripts/make_horizon.py), and on Home CameraRig finds where
+ * the page has laid the still out and renders the part of the same frame that its canvas
+ * covers. So the live globe lands on the still to the pixel, at any window size, and the
+ * still can stand in for it until it is ready (or for good, where there is no WebGL).
  *
- * Authored at 1440x900 and 390x844 from .plan/theme_spec.json, then fitted to
- * any viewport by rules rather than plain scaling, so the limb never runs into
- * the throne column, off screen, or (phone travel) under the heading:
- *
- *   DESKTOP  hero   (960, 470)  R 300  limb R+48 clears the name by >= 72 px
- *            work   (1150, 470) R 200  dim .87, pins 7 px, limb at rest (0.3, ticks only)
- *            travel (924, 474)  R 320  centred in the free area right of the
- *                                      column (- 12 px), limb inside it
- *            footer = travel, dim .5, limb at rest (0.3, ticks only)
- *   PHONE    hero   (195, 566)  R 146  centred in the band under the tagline
- *            work   (195, 766)  R 132  parked low, dim .87
- *            travel (195, 250)  R 140  the top-52% globe band (y 56..0.52h);
- *                                      the travel column starts at 52svh
- *                                      (site.css), so the heading is clear
- *            footer = travel, dim .5, limb at rest
+ * The frame is 2000 x 1200 CSS px. In it the zoom-0 silhouette (the whole globe, seen from
+ * the camera's resting distance) would be a circle of radius R at (cx, cy); the view then
+ * leans in to `km` across the frame's height and tilts by `tilt`, which is what brings the
+ * limb across the frame as one low curve cresting right of centre.
  */
-import type { ChoreoEntry, ChoreoSection, ChoreographyFn } from '../three/camera'
+export const HORIZON = {
+  /** the frame, CSS px (the still is this at 1.5x: 3000 x 1800) */
+  w: 2000,
+  h: 1200,
+  /** the zoom-0 silhouette in the frame */
+  cx: 1280,
+  cy: 578,
+  R: 550,
+  /** the view: km across the frame's height, tilt from nadir (rad), and the place under the camera */
+  km: 3400,
+  tilt: 0.6,
+  /** zoomed in to this many km or fewer, the view has settled to the close tilt (horizonTilt) */
+  closeKm: 1200,
+  /** the tilt at the widest view: a little, so the dome's crest stands as far under the box's top as the horizon's does and its rim of air is never cut */
+  farTilt: 0.1,
+  lat: 31,
+  lon: 28,
+  /** how the page crops the still when its box is not the frame's shape (pages.css: object-position) */
+  anchorX: 0.46,
+} as const
 
-/** limb reach beyond the silhouette, px (I1's LIMB: full rim 48, compact 28) */
-const LIMB_FULL = 48
-const LIMB_COMPACT = 28
-/** the theme's compact limb applies below this R (LIMB.compactBelowR) */
-const COMPACT_BELOW_R = 220
-
-/** phone: nav baseline ~32 px, the globe band starts under it */
-const PHONE_BAND_TOP = 56
-/** phone: the globe band is the top 52% of the viewport (I1 instrumentLayout) */
-const PHONE_BAND_FRAC = 0.52
-/** phone hero: bottom of the crest + name + 3-line tagline at 390 wide */
-const PHONE_HERO_TEXT_BOTTOM = 304
-
-const smoothstep = (a: number, b: number, x: number) => {
-  const t = Math.min(1, Math.max(0, (x - a) / (b - a)))
-  return t * t * (3 - 2 * t)
+/**
+ * The tilt that goes with a view span when a visitor zooms. The horizon (HORIZON.km across,
+ * HORIZON.tilt) is the middle of the range and where the page rests. Zooming out, the view
+ * straightens until at its widest (maxViewKm) the camera looks all but square at the globe
+ * (HORIZON.farTilt): a dome standing in the globe's box. Zooming in, it settles toward `closeTilt`, the lean the close
+ * map was drawn for. Level at the horizon itself, so the first touch of the wheel does not kick.
+ */
+export function horizonTilt(viewKm: number, maxViewKm: number, closeTilt: number): number {
+  const ease = (t: number) => {
+    const c = Math.min(1, Math.max(0, t))
+    return c * c * (3 - 2 * c)
+  }
+  const ln = Math.log(Math.max(viewKm, 1))
+  const l0 = Math.log(HORIZON.km)
+  if (ln >= l0) {
+    const lm = Math.log(Math.max(maxViewKm, HORIZON.km * 1.001))
+    return HORIZON.tilt + (HORIZON.farTilt - HORIZON.tilt) * ease((ln - l0) / (lm - l0))
+  }
+  return HORIZON.tilt + (closeTilt - HORIZON.tilt) * ease((l0 - ln) / (l0 - Math.log(HORIZON.closeKm)))
 }
-const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
 
-const entry = (cx: number, cy: number, R: number, dim: number, pinScale: number, limbOpacity: number): ChoreoEntry => ({
-  centerPx: [Math.round(cx * 2) / 2, Math.round(cy * 2) / 2],
-  Rpx: Math.max(24, Math.round(R * 2) / 2),
-  dim,
-  pinScale,
-  limbOpacity,
-})
+/** phones and narrow windows: the on-globe drawing uses its compact sizes at or under this width */
+export const MOBILE_MAX_W = 860
+/** the silhouette keeps this much inside the room for the globe to count as fully in frame */
+export const RIM_PX = 8
 
-/** limb reach for a given R (full limb, or compact below 220 px) */
-export const limbReach = (R: number) => (R < COMPACT_BELOW_R ? LIMB_COMPACT : LIMB_FULL)
-
-/** desktop page gutter (96 px at 1440), the hero throne column's left edge */
-const gutter = (w: number) => clamp(w * (96 / 1440), 24, 96)
-/** right edge of the hero throne column: name (Titling clamp(46px, 5.9vw, 84px), 436 px at 84) or the 32ch tagline */
-const throneRight = (w: number) => {
-  const nameSize = clamp(0.059 * w, 46, 84)
-  return gutter(w) + Math.max(436 * (nameSize / 84), 360)
+export interface HorizonFrame {
+  /** the frame's size on the page, CSS px */
+  w: number
+  h: number
+  /** where the view target lands, canvas-relative CSS px */
+  tx: number
+  ty: number
+  /** the zoom-0 silhouette radius, CSS px */
+  R: number
 }
 
-function desktop(section: ChoreoSection, w: number, h: number, colRightPx: number): ChoreoEntry {
-  const sy = h / 900
-  const vFit = (cy: number, R: number, reach: number) => Math.min(R, cy - reach - 8, h - cy - reach - 8)
-  switch (section) {
-    case 'hero': {
-      const cy = 470 * sy
-      const left = throneRight(w) + 72 // 72 px of open steel between the name and the limb
-      const right = w - 48 // nav gutter
-      let R = vFit(cy, 300 * sy, LIMB_FULL)
-      R = Math.min(R, (right - left) / 2 - LIMB_FULL)
-      if (R < COMPACT_BELOW_R) R = Math.min(vFit(cy, 300 * sy, LIMB_COMPACT), (right - left) / 2 - LIMB_COMPACT)
-      const reach = limbReach(R)
-      const cx = clamp((960 / 1440) * w, left + R + reach, right - R - reach)
-      return entry(cx, cy, R, 0, 1, 1)
-    }
-    case 'work': {
-      // parked right of the 720 px text plate, dimmed; the limb rests dimmed (ticks only)
-      const cy = 470 * sy
-      const R = Math.min(200 * sy, cy - 24, h - cy - 24, w * (200 / 1440) + 40)
-      const cx = Math.min((1150 / 1440) * w, w - R - 24)
-      return entry(cx, cy, R, 0.87, 0.7, LIMB_REST)
-    }
-    case 'travel':
-    case 'footer': {
-      const left = Math.max(0, colRightPx)
-      const freeW = Math.max(1, w - left)
-      const cx = left + freeW / 2 - 12
-      const cy = 474 * sy
-      // the limb stays inside the free area with 20 px to spare on each side
-      let R = Math.min(vFit(cy, 320 * sy, LIMB_FULL), freeW / 2 - 12 - LIMB_FULL - 20)
-      if (R < COMPACT_BELOW_R) R = Math.min(vFit(cy, 320 * sy, LIMB_COMPACT), freeW / 2 - 12 - LIMB_COMPACT - 20)
-      const footer = section === 'footer'
-      return entry(cx, cy, R, footer ? 0.5 : 0, 1, footer ? LIMB_REST : 1)
+/**
+ * The frame as the page has laid it out, measured from the still (`img`: its box, with
+ * object-fit cover anchored at anchorX, top) relative to the canvas. Without a still to
+ * measure, the canvas is taken as the whole frame's width with the frame's top at its top.
+ */
+export function horizonFrame(img: Element | null, canvas: Element, cw: number, out: HorizonFrame): HorizonFrame {
+  let k = cw / HORIZON.w
+  let x0 = 0
+  let y0 = 0
+  if (img) {
+    const r = img.getBoundingClientRect()
+    if (r.width > 1 && r.height > 1) {
+      const c = canvas.getBoundingClientRect()
+      k = Math.max(r.width / HORIZON.w, r.height / HORIZON.h)
+      x0 = r.left + (r.width - HORIZON.w * k) * HORIZON.anchorX - c.left
+      y0 = r.top - c.top
     }
   }
-}
-
-function phone(section: ChoreoSection, w: number, h: number): ChoreoEntry {
-  const cx = w / 2
-  const sideFit = (R: number) => Math.min(R, cx - LIMB_COMPACT - 4)
-  switch (section) {
-    case 'hero': {
-      // centred in the band between the tagline and the bottom edge
-      const top = PHONE_HERO_TEXT_BOTTOM
-      const bottom = h - 16
-      const R = Math.min(sideFit((146 / 390) * w), (bottom - top) / 2 - LIMB_COMPACT)
-      const cy = (top + bottom) / 2
-      return entry(cx, cy, R, 0, 1, 1)
-    }
-    case 'work':
-      // parked low and dimmed behind the work log, as today
-      return entry(cx, (766 / 844) * h, sideFit((132 / 390) * w), 0.87, 0.7, LIMB_REST)
-    case 'travel':
-    case 'footer': {
-      const bandBottom = PHONE_BAND_FRAC * h
-      const cy = (PHONE_BAND_TOP + bandBottom) / 2
-      const R = Math.min(sideFit((140 / 390) * w), (bandBottom - PHONE_BAND_TOP) / 2 - LIMB_COMPACT - 8)
-      const footer = section === 'footer'
-      return entry(cx, cy, R, footer ? 0.5 : 0, 1, footer ? LIMB_REST : 1)
-    }
-  }
-}
-
-export const choreography: ChoreographyFn = (section, { w, h, mobile, colRightPx }) =>
-  mobile ? phone(section, w, h) : desktop(section, w, h, colRightPx)
-
-/**
- * The limb's resting opacity in work and contact (finish review): the globe is never a
- * bare unframed ball; the limb stays as a dimmed ring of ticks, numerals and fiducial off.
- */
-export const LIMB_REST = 0.3
-
-type SectionIn = { workIn: number; travelIn: number; footIn: number }
-
-/**
- * The full-strength limb (numerals, fiducial, meridian readout), scroll-coupled:
- *   hero 1; work 1 − smoothstep(0, .6, workIn); travel smoothstep(.35, .8, travelIn)
- *   ; footer 0 (fades out with footIn).
- */
-export function limbFullAt({ workIn, travelIn, footIn }: SectionIn) {
-  const heroWork = 1 - smoothstep(0, 0.6, workIn)
-  const travel = smoothstep(0.35, 0.8, travelIn)
-  return Math.max(heroWork, travel) * (1 - smoothstep(0, 0.6, footIn))
-}
-
-/**
- * Scroll-coupled limb opacity (the ring, seat, fillets and ticks): the full-strength limb,
- * or LIMB_REST while the globe is parked behind work or contact.
- * The caller multiplies by lod.limbFade and the deep-zoom stage; numerals and the
- * fiducial use limbFullAt / limbOpacityAt inside the layer.
- */
-export function limbOpacityAt(g: SectionIn) {
-  const rest = LIMB_REST * Math.max(smoothstep(0, 0.6, g.workIn), smoothstep(0, 0.6, g.footIn))
-  return Math.max(limbFullAt(g), rest)
-}
-
-/** pin scale between sections (1 = the 10 px photo pin; work shrinks pins to 7 px) */
-export function pinScaleAt({ workIn, travelIn }: { workIn: number; travelIn: number }) {
-  return 1 + (0.7 - 1) * workIn * (1 - travelIn)
+  out.w = HORIZON.w * k
+  out.h = HORIZON.h * k
+  out.tx = x0 + HORIZON.cx * k
+  out.ty = y0 + HORIZON.cy * k
+  out.R = HORIZON.R * k
+  return out
 }

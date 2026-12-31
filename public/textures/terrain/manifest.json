@@ -1,6 +1,6 @@
 {
  "schema": "terrain-manifest/1",
- "generated": "2026-10-01T06:30:52Z",
+ "generated": "2026-12-31T17:35:08Z",
  "placeholder": false,
  "cube": {
   "faceOrder": [
@@ -113,17 +113,17 @@
  },
  "preview": {
   "albedo": {
-   "url": "shared/preview_albedo_1024x512.webp?v=f7ce5aff",
+   "url": "shared/preview_albedo_1024x512.webp?v=67d9e44e",
    "kind": "equirect",
    "w": 1024,
    "h": 512,
    "format": "webp",
    "lossless": false,
    "colorSpace": "srgb",
-   "bytes": 36798
+   "bytes": 36664
   },
   "data": {
-   "url": "shared/preview_data_1024x512.webp?v=20609d1c",
+   "url": "shared/preview_data_1024x512.webp?v=3a61dbaa",
    "kind": "equirect",
    "w": 1024,
    "h": 512,
@@ -131,7 +131,7 @@
    "lossless": true,
    "colorSpace": "none",
    "packs": "lowData",
-   "bytes": 312498
+   "bytes": 311872
   }
  },
  "tiers": {
@@ -140,32 +140,32 @@
    "minViewKm": 1200,
    "layers": {
     "albedo": {
-     "url": "low/albedo_2048x1024.webp?v=1b64887a",
+     "url": "low/albedo_2048x1024.webp?v=83e426f4",
      "w": 2048,
      "h": 1024,
      "format": "webp",
      "lossless": false,
      "colorSpace": "srgb",
-     "bytes": 182596
+     "bytes": 182112
     },
     "data": {
-     "url": "low/data_2048x1024.webp?v=8049aa7c",
+     "url": "low/data_2048x1024.webp?v=1acb6561",
      "w": 2048,
      "h": 1024,
      "format": "webp",
      "lossless": true,
      "colorSpace": "none",
      "packs": "lowData",
-     "bytes": 1009774
+     "bytes": 1007316
     },
     "koppenColor": {
-     "url": "low/koppen_color_2048x1024.webp?v=a772b8de",
+     "url": "low/koppen_color_2048x1024.webp?v=96dfd734",
      "w": 2048,
      "h": 1024,
      "format": "webp",
      "lossless": false,
      "colorSpace": "srgb",
-     "bytes": 111728
+     "bytes": 106316
     }
    }
   },
@@ -174,14 +174,14 @@
    "minViewKm": 500,
    "layers": {
     "albedo": {
-     "url": "mid/albedo_1280.ktx2?v=a6c9e677",
+     "url": "mid/albedo_1280.ktx2?v=63b2fb84",
      "format": "ktx2",
      "codec": "uastc",
      "type": "cube",
      "faceSize": 1280,
      "mips": true,
      "colorSpace": "srgb",
-     "bytes": 3164280
+     "bytes": 3129608
     },
     "terrain": {
      "faces": [
@@ -201,63 +201,63 @@
     },
     "hydro": {
      "faces": [
-      "mid/hydro_512_px.webp?v=48b6b996",
-      "mid/hydro_512_nx.webp?v=9f93936c",
-      "mid/hydro_512_py.webp?v=fc8a2c25",
-      "mid/hydro_512_ny.webp?v=c1788347",
-      "mid/hydro_512_pz.webp?v=d3afa31b",
-      "mid/hydro_512_nz.webp?v=74ab996d"
+      "mid/hydro_512_px.webp?v=2eff0a93",
+      "mid/hydro_512_nx.webp?v=efa53d46",
+      "mid/hydro_512_py.webp?v=58cafd8b",
+      "mid/hydro_512_ny.webp?v=a0763ce9",
+      "mid/hydro_512_pz.webp?v=b0e9deff",
+      "mid/hydro_512_nz.webp?v=b86d74e9"
      ],
      "format": "webp",
      "lossless": true,
      "faceSize": 512,
      "colorSpace": "none",
-     "bytes": 358008
+     "bytes": 354536
     },
     "splatA": {
      "faces": [
-      "mid/splatA_512_px.webp?v=bfe4939a",
-      "mid/splatA_512_nx.webp?v=4412b061",
-      "mid/splatA_512_py.webp?v=9a82c82d",
-      "mid/splatA_512_ny.webp?v=4a2ed8b7",
-      "mid/splatA_512_pz.webp?v=129b3670",
-      "mid/splatA_512_nz.webp?v=aa1cc72c"
+      "mid/splatA_512_px.webp?v=9a675140",
+      "mid/splatA_512_nx.webp?v=99661f57",
+      "mid/splatA_512_py.webp?v=855b4fac",
+      "mid/splatA_512_ny.webp?v=689625a6",
+      "mid/splatA_512_pz.webp?v=efee0aa9",
+      "mid/splatA_512_nz.webp?v=ddf9076a"
      ],
      "format": "webp",
      "lossless": true,
      "faceSize": 512,
      "colorSpace": "none",
-     "bytes": 357808
+     "bytes": 341366
     },
     "splatB": {
      "faces": [
-      "mid/splatB_512_px.webp?v=ec9d94ad",
-      "mid/splatB_512_nx.webp?v=a64a115e",
-      "mid/splatB_512_py.webp?v=e6dbee93",
-      "mid/splatB_512_ny.webp?v=7d6617c5",
-      "mid/splatB_512_pz.webp?v=1a530ee3",
-      "mid/splatB_512_nz.webp?v=48c3f10b"
+      "mid/splatB_512_px.webp?v=867a8974",
+      "mid/splatB_512_nx.webp?v=95a0439a",
+      "mid/splatB_512_py.webp?v=d4c66dc6",
+      "mid/splatB_512_ny.webp?v=9a1739b5",
+      "mid/splatB_512_pz.webp?v=4aa5bcd2",
+      "mid/splatB_512_nz.webp?v=5d61a462"
      ],
      "format": "webp",
      "lossless": true,
      "faceSize": 512,
      "colorSpace": "none",
-     "bytes": 281296
+     "bytes": 269504
     },
     "splatC": {
      "faces": [
-      "mid/splatC_512_px.webp?v=9476dad5",
-      "mid/splatC_512_nx.webp?v=55e51837",
-      "mid/splatC_512_py.webp?v=0b761bd0",
-      "mid/splatC_512_ny.webp?v=d8017e38",
-      "mid/splatC_512_pz.webp?v=d5cdce04",
-      "mid/splatC_512_nz.webp?v=9b58a251"
+      "mid/splatC_512_px.webp?v=454df5b8",
+      "mid/splatC_512_nx.webp?v=8ff74d2a",
+      "mid/splatC_512_py.webp?v=bd277b8e",
+      "mid/splatC_512_ny.webp?v=6fbdfec5",
+      "mid/splatC_512_pz.webp?v=f9b577d2",
+      "mid/splatC_512_nz.webp?v=9b3acb70"
      ],
      "format": "webp",
      "lossless": true,
      "faceSize": 512,
      "colorSpace": "none",
-     "bytes": 84432
+     "bytes": 78464
     },
     "detail": {
      "url": "mid/detail_256.ktx2?v=24767c02",
@@ -272,12 +272,12 @@
     },
     "koppenIdx": {
      "faces": [
-      "mid/koppen_idx_512_px.png?v=1119543a",
-      "mid/koppen_idx_512_nx.png?v=c197d315",
-      "mid/koppen_idx_512_py.png?v=85ea9768",
-      "mid/koppen_idx_512_ny.png?v=af5b7961",
-      "mid/koppen_idx_512_pz.png?v=fee3830a",
-      "mid/koppen_idx_512_nz.png?v=640b28c4"
+      "mid/koppen_idx_512_px.png?v=c8ba4e96",
+      "mid/koppen_idx_512_nx.png?v=909efa96",
+      "mid/koppen_idx_512_py.png?v=1ff5f2eb",
+      "mid/koppen_idx_512_ny.png?v=8c12c750",
+      "mid/koppen_idx_512_pz.png?v=773cf527",
+      "mid/koppen_idx_512_nz.png?v=1ea458de"
      ],
      "format": "png",
      "lossless": true,
@@ -285,7 +285,7 @@
      "colorSpace": "none",
      "filter": "nearest",
      "upload": "R8",
-     "bytes": 98017
+     "bytes": 89532
     }
    }
   },
@@ -294,14 +294,14 @@
    "minViewKm": 300,
    "layers": {
     "albedo": {
-     "url": "high/albedo_2048.ktx2?v=712e4286",
+     "url": "high/albedo_2048.ktx2?v=5f900ef1",
      "format": "ktx2",
      "codec": "uastc",
      "type": "cube",
      "faceSize": 2048,
      "mips": true,
      "colorSpace": "srgb",
-     "bytes": 7918741
+     "bytes": 7840697
     },
     "terrain": {
      "faces": [
@@ -321,18 +321,18 @@
     },
     "hydro": {
      "faces": [
-      "high/hydro_768_px.webp?v=df5669f9",
-      "high/hydro_768_nx.webp?v=d98699a0",
-      "high/hydro_768_py.webp?v=b94b61d0",
-      "high/hydro_768_ny.webp?v=92ce6eb4",
-      "high/hydro_768_pz.webp?v=1a95e781",
-      "high/hydro_768_nz.webp?v=011b5b2c"
+      "high/hydro_768_px.webp?v=dee0db5d",
+      "high/hydro_768_nx.webp?v=12995edb",
+      "high/hydro_768_py.webp?v=5322eeaf",
+      "high/hydro_768_ny.webp?v=569901ba",
+      "high/hydro_768_pz.webp?v=ee5daaf4",
+      "high/hydro_768_nz.webp?v=9e913e1a"
      ],
      "format": "webp",
      "lossless": true,
      "faceSize": 768,
      "colorSpace": "none",
-     "bytes": 694162
+     "bytes": 684750
     },
     "heightHi": {
      "faces": [
@@ -352,48 +352,48 @@
     },
     "splatA": {
      "faces": [
-      "mid/splatA_512_px.webp?v=bfe4939a",
-      "mid/splatA_512_nx.webp?v=4412b061",
-      "mid/splatA_512_py.webp?v=9a82c82d",
-      "mid/splatA_512_ny.webp?v=4a2ed8b7",
-      "mid/splatA_512_pz.webp?v=129b3670",
-      "mid/splatA_512_nz.webp?v=aa1cc72c"
+      "mid/splatA_512_px.webp?v=9a675140",
+      "mid/splatA_512_nx.webp?v=99661f57",
+      "mid/splatA_512_py.webp?v=855b4fac",
+      "mid/splatA_512_ny.webp?v=689625a6",
+      "mid/splatA_512_pz.webp?v=efee0aa9",
+      "mid/splatA_512_nz.webp?v=ddf9076a"
      ],
      "format": "webp",
      "lossless": true,
      "faceSize": 512,
      "colorSpace": "none",
-     "bytes": 357808
+     "bytes": 341366
     },
     "splatB": {
      "faces": [
-      "mid/splatB_512_px.webp?v=ec9d94ad",
-      "mid/splatB_512_nx.webp?v=a64a115e",
-      "mid/splatB_512_py.webp?v=e6dbee93",
-      "mid/splatB_512_ny.webp?v=7d6617c5",
-      "mid/splatB_512_pz.webp?v=1a530ee3",
-      "mid/splatB_512_nz.webp?v=48c3f10b"
+      "mid/splatB_512_px.webp?v=867a8974",
+      "mid/splatB_512_nx.webp?v=95a0439a",
+      "mid/splatB_512_py.webp?v=d4c66dc6",
+      "mid/splatB_512_ny.webp?v=9a1739b5",
+      "mid/splatB_512_pz.webp?v=4aa5bcd2",
+      "mid/splatB_512_nz.webp?v=5d61a462"
      ],
      "format": "webp",
      "lossless": true,
      "faceSize": 512,
      "colorSpace": "none",
-     "bytes": 281296
+     "bytes": 269504
     },
     "splatC": {
      "faces": [
-      "mid/splatC_512_px.webp?v=9476dad5",
-      "mid/splatC_512_nx.webp?v=55e51837",
-      "mid/splatC_512_py.webp?v=0b761bd0",
-      "mid/splatC_512_ny.webp?v=d8017e38",
-      "mid/splatC_512_pz.webp?v=d5cdce04",
-      "mid/splatC_512_nz.webp?v=9b58a251"
+      "mid/splatC_512_px.webp?v=454df5b8",
+      "mid/splatC_512_nx.webp?v=8ff74d2a",
+      "mid/splatC_512_py.webp?v=bd277b8e",
+      "mid/splatC_512_ny.webp?v=6fbdfec5",
+      "mid/splatC_512_pz.webp?v=f9b577d2",
+      "mid/splatC_512_nz.webp?v=9b3acb70"
      ],
      "format": "webp",
      "lossless": true,
      "faceSize": 512,
      "colorSpace": "none",
-     "bytes": 84432
+     "bytes": 78464
     },
     "detail": {
      "url": "high/detail_512.ktx2?v=eed17f06",
@@ -408,12 +408,12 @@
     },
     "koppenIdx": {
      "faces": [
-      "high/koppen_idx_1024_px.png?v=7514c932",
-      "high/koppen_idx_1024_nx.png?v=56ed8b49",
-      "high/koppen_idx_1024_py.png?v=cf99b3e8",
-      "high/koppen_idx_1024_ny.png?v=71d1e2b2",
-      "high/koppen_idx_1024_pz.png?v=12effec1",
-      "high/koppen_idx_1024_nz.png?v=755ad39e"
+      "high/koppen_idx_1024_px.png?v=ebfa6d54",
+      "high/koppen_idx_1024_nx.png?v=53a6099f",
+      "high/koppen_idx_1024_py.png?v=d95b145b",
+      "high/koppen_idx_1024_ny.png?v=d6a1d169",
+      "high/koppen_idx_1024_pz.png?v=73446b26",
+      "high/koppen_idx_1024_nz.png?v=3cedc27b"
      ],
      "format": "png",
      "lossless": true,
@@ -421,7 +421,7 @@
      "colorSpace": "none",
      "filter": "nearest",
      "upload": "R8",
-     "bytes": 294586
+     "bytes": 275553
     }
    }
   }
@@ -443,12 +443,12 @@
    "bytes": 675102
   },
   "treeDensity": {
-   "url": "shared/trees_4096x2048.webp?v=c2ee9182",
+   "url": "shared/trees_4096x2048.webp?v=5a9eb849",
    "w": 4096,
    "h": 2048,
    "lossless": true,
    "colorSpace": "none",
-   "bytes": 867712
+   "bytes": 868932
   }
  },
  "stages": {
@@ -531,10 +531,6 @@
   {
    "id": "modis",
    "text": "MODIS MCD12Q1 via NASA GIBS"
-  },
-  {
-   "id": "koppen",
-   "text": "Beck et al. 2023, Köppen-Geiger 1991-2020, CC BY 4.0"
   },
   {
    "id": "detail",

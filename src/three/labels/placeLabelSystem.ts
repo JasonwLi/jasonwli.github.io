@@ -6,7 +6,7 @@
  * Theme + critique: place names exist only in deep zoom (viewKm < VIEW_GATES.placeLabelsKm,
  * the theme's 'zoom 4'), front-facing, greedily culled by photo count, never for the
  * active place (the DOM readout owns it) or the hovered one (T1c's hover label owns it).
- * Castoro italic 13 px, tokens.silver, incise halo (1.5 px outline at 70 %), set 10 px
+ * Castoro italic 13 px, tokens.paper, incise halo (1.5 px outline at 70 %), set 10 px
  * right of / 4 px above the pin (flipped to the left when the right side is taken).
  * Billboarded (screen-aligned) in one BatchedText, depthTest off, renderOrder 24 (over
  * the route, under the pins at 30). Their rects are published to `placeRects` so the
@@ -69,8 +69,8 @@ export class PlaceLabelSystem {
       .map((l, idx) => {
         const txt = sanitize(l.name, 'italic')
         const text = makeMember(txt, FONT_ITALIC, 0, 'left')
-        text.color = tokens.silver
-        text.outlineColor = tokens.incise
+        text.color = tokens.paper
+        text.outlineColor = tokens.halo
         text.outlineWidth = HALO_PX / FONT_PX
         const e: Entry = { idx, photos: l.photos.length, text, widthEm: txt.length * 0.5, side: 1, target: 0, op: 0, inBatch: false }
         text.sync(() => {

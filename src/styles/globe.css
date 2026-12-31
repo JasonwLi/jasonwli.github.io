@@ -1,0 +1,214 @@
+/*
+ * The live globe on Home, and the viewer its pins open. Loaded with the app (src/main.tsx);
+ * the page itself, the still under the globe and the hint are in src/pages/pages.css.
+ *
+ * The canvas fills the globe's box and renders the still's own view (theme/choreography.ts),
+ * so it comes up over the still unseen: the page changes from a picture of the globe to the
+ * globe without anything moving. Once it is up, the still is kept as a dark cut-out under
+ * the paint, there only to cast the rim of air the still has always cast, until a visitor
+ * zooms: then the canvas casts it.
+ */
+
+#globe,
+.globe-canvas {
+  position: absolute;
+  inset: 0;
+}
+.globe-canvas {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--t-page) var(--ease-out);
+}
+.earth.is-live .globe-canvas {
+  opacity: 1;
+  pointer-events: auto;
+}
+.globe-canvas canvas {
+  display: block;
+  outline: none;
+}
+/* the still under the live globe: its paint goes dark once the canvas has covered it (after
+   the canvas's fade, not during), so a turned globe never shows the still's coast at its edge */
+.earth.is-live img {
+  filter: brightness(0) drop-shadow(0 -3px 26px color-mix(in oklab, var(--air) 34%, transparent));
+  transition: filter 0s linear calc(var(--t-page) + 80ms);
+}
+
+/* zoomed away from the horizon the still's outline is no longer the globe's: the still steps
+   out and the canvas casts the same rim of air from its own outline. Zoomed in far enough
+   for the limb to climb out of the box, the box's top edge fades into the sky like far ground
+   into haze (--haze, 0 to 1: src/three/CameraRig.tsx), so the globe never ends on a straight cut */
+.earth.is-live.is-away img {
+  opacity: 0;
+}
+.earth.is-away .globe-canvas canvas {
+  filter: drop-shadow(0 -3px 26px color-mix(in oklab, var(--air) 34%, transparent));
+  mask-image: linear-gradient(to bottom, rgb(0 0 0 / calc(1 - var(--haze, 0))), #000 24%);
+}
+
+/* the globe from the keyboard: one stop. Its ring takes the lower part of the globe's box,
+   under the words that stand in the sky of the upper part */
+.globe-keys {
+  position: absolute;
+  inset: 55% 0 0;
+  pointer-events: none;
+}
+.globe-keys:focus-visible {
+  outline-offset: -0.5rem;
+}
+
+/* the name tag of the place in hand, on a hard ground-colour outline */
+.hud {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-hud);
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.hud-lines {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+.hud-leader-under {
+  fill: none;
+  stroke: var(--halo);
+  stroke-width: 3.5;
+}
+.hud-leader {
+  fill: none;
+  stroke: var(--paper);
+  stroke-width: 1.5;
+}
+.hud-hover {
+  position: absolute;
+  left: 0;
+  top: 0;
+  will-change: transform;
+  display: grid;
+  padding: 0.25rem 0.5rem 0.3rem;
+  background: var(--ink);
+  outline: var(--hair) solid var(--halo);
+  white-space: nowrap;
+}
+.hud-hover-name {
+  font-size: var(--fs-small);
+  font-weight: 600;
+  line-height: 1.3;
+}
+.hud-hover-meta {
+  color: var(--paper-2);
+  font-size: var(--fs-micro);
+  line-height: 1.3;
+}
+
+/* ============================== the photo viewer ============================== */
+
+.lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-lightbox);
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  justify-items: center;
+  align-items: center;
+  padding: 3.25rem 1.5rem 0;
+  background: var(--ink-deep);
+  cursor: zoom-out;
+}
+.lightbox-photo {
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: calc(100dvh - 7.5rem);
+  object-fit: contain;
+  background-size: cover;
+  background-position: center;
+  cursor: default;
+}
+.bar-btn {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  color: var(--paper-2);
+  transition:
+    color var(--t-micro) var(--ease-out),
+    background-color var(--t-micro) var(--ease-out);
+}
+.bar-btn:hover {
+  color: var(--paper);
+  background: var(--ink-raised);
+}
+.bar-btn:active {
+  background: var(--rule);
+}
+.lightbox-close {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+}
+.lightbox-bar {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  max-width: 60rem;
+  height: 3.25rem;
+  margin-top: 1rem;
+  border-top: var(--hair) solid var(--rule-strong);
+  cursor: default;
+}
+.lightbox-caption {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  min-width: 0;
+  font-size: var(--fs-small);
+}
+.lightbox-place {
+  min-width: 0;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lightbox-count {
+  flex: none;
+  color: var(--paper-3);
+}
+
+@media (max-width: 860px) {
+  .lightbox {
+    padding-inline: 0.5rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .globe-canvas {
+    transition: none;
+  }
+  .earth.is-live img {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .hud-hover {
+    outline-color: CanvasText;
+  }
+  .hud-leader {
+    stroke: CanvasText;
+  }
+  .lightbox-photo {
+    forced-color-adjust: none;
+  }
+  .earth.is-live img {
+    filter: none;
+    visibility: hidden;
+  }
+}

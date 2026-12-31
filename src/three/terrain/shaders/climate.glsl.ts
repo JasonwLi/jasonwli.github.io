@@ -35,7 +35,7 @@ import { onTerrainTextures, terrainTextures, type TerrainTextures } from '../tex
 
 /** 31 linear colours: [0] unused (ocean), [1..30] the classes */
 function paletteColors(): Color[] {
-  const out = Array.from({ length: 31 }, () => new Color(tokens.steel))
+  const out = Array.from({ length: 31 }, () => new Color(tokens.ink))
   for (const e of palette as { idx: number; hex: string }[]) out[e.idx] = new Color(e.hex)
   return out
 }
@@ -95,7 +95,7 @@ export function climateUniforms(): Record<string, IUniform> {
     uKoppenColor: { value: dummyCube() },
     uKoppenColorEq: { value: dummy2D() },
     uKoppenPal: { value: paletteColors() },
-    uClimateEdge: { value: new Color(tokens.incise) },
+    uClimateEdge: { value: new Color(tokens.halo) },
     uClimateEdgeAlpha: { value: 0.6 },
     uClimateEdgePx: { value: 1.25 },
     uIsolate: { value: -1 },

@@ -1,47 +1,41 @@
 /**
- * The Astrolabe palette as sRGB hex, converted from the OKLCH values in the theme
- * spec (src/styles/tokens.css, T1). THREE.Color parses hex as sRGB and converts to
- * linear under ColorManagement, so shader uniforms built from these are correct (R1).
+ * The Horizon palette as sRGB hex, converted from the OKLCH values in
+ * src/styles/tokens.css. THREE.Color parses hex as sRGB and converts to linear
+ * under ColorManagement, so shader uniforms built from these are correct.
  *
- * Colours flow one way: this file -> I1 / C2b / C3 / C4 / C5 / C6. T1 owns it after
- * F0 and keeps it in parity with tokens.css (scripts/check-tokens.mjs, within 1 LSB).
+ * Colours flow one way: tokens.css -> this file -> the globe's pins, route, label
+ * outlines and loading sphere. `node scripts/check-tokens.mjs` keeps the two in
+ * parity (within 1 LSB).
  */
 export const tokens = {
-  // ground: heat-blued steel
-  steel: '#011844', //        oklch(0.225 0.088 260) page ground, the mater face (heat-blued cobalt)
-  steelDeep: '#021032', //    oklch(0.185 0.072 262) lightbox, pin cores, footer plate
-  steelField: '#03224d', //   oklch(0.260 0.088 258) column plate, loading sphere
-  steelRaised: '#0c2a52', //  oklch(0.288 0.082 257) hovered row / pin core
-  incise: '#020516', //       oklch(0.125 0.040 264) groove wall, halos on the globe
-  // fire-gilt brass
-  gilt: '#e1b761', //         oklch(0.800 0.115 84)
-  gilt2: '#b18c4a', //        oklch(0.660 0.095 80) minor ticks, fillets, pin rings
-  giltWorn: '#69502e', //     oklch(0.450 0.060 75) long rules at rest, graticule
-  // silver: every word a person reads
-  silver: '#e1e5ea', //       oklch(0.920 0.008 250)
-  silver2: '#b1b8c0', //      oklch(0.780 0.014 252)
-  silver3: '#8b939d', //      oklch(0.660 0.018 255)
-  // vermilion: the one active place
-  vermilion: '#ee4b2b', //    oklch(0.640 0.205 33)
-  vermilionHi: '#f96d47', //  oklch(0.700 0.180 36)
-  // quiet lines
-  line: '#2e4361', //         oklch(0.380 0.058 257)
-  rule: '#465973', //         oklch(0.460 0.048 256)
-  // browser surfaces
-  focus: '#f7cb65', //        oklch(0.860 0.130 86)
-  selectionBg: '#2b496f', //  oklch(0.400 0.075 256)
-  selectionFg: '#eff2f6', //  oklch(0.960 0.006 250)
-  scrollThumb: '#3f4e63', //  oklch(0.420 0.040 256)
-  // globe-side labels
+  // sky: blue-black overhead, deep blue at the foot
+  ink: '#050810', //          oklch(0.135 0.020 265) top of the sky, the name tag's ground
+  inkDeep: '#020408', //      oklch(0.105 0.016 265) lightbox, pin cores
+  inkRaised: '#121929', //    oklch(0.215 0.034 265) row hover, hovered pin core
+  inkField: '#16273f', //     oklch(0.270 0.050 258) loading sphere, fallback disc
+  halo: '#020205', //         oklch(0.090 0.012 265) hard outline over the paint
+  skyMid: '#060c19', //       oklch(0.155 0.030 265) the sky halfway down
+  skyLow: '#0b1630', //       oklch(0.205 0.055 265) the sky at the foot of the page
+  air: '#7ea7f3', //          oklch(0.730 0.120 262) the rim of air around the globe
+  // paper: every word, figure and rule
+  paper: '#f2f4f9', //        oklch(0.968 0.006 265)
+  paper2: '#b3bed2', //       oklch(0.800 0.030 262)
+  paper3: '#8c99af', //       oklch(0.680 0.036 262)
+  rule: '#283042', //         oklch(0.310 0.035 265) row hairlines, loading graticule
+  ruleStrong: '#606c84', //   oklch(0.530 0.040 265) region rules, control boundaries
+  // sand: the page in hand, the mark beside the globe's hint
+  sand: '#ebc989', //         oklch(0.850 0.090 82)
+  sandHi: '#f7dead', //       oklch(0.910 0.070 84)
+  // red: the place in hand
+  post: '#ee4f34', //         oklch(0.645 0.200 32)
+  postHi: '#fa724e', //       oklch(0.710 0.175 36)
+  // globe-side: the painted map's own inks (not page colours)
   labelLand: '#321f0f', //    oklch(0.260 0.040 60) umber ink for ranges/deserts
   labelSea: '#bbd2de', //     oklch(0.850 0.030 230) italic sea/ocean names
-  labelClimate: '#020516', // oklch(0.125 0.040 264 / 0.75); alpha in labelClimateAlpha
-
-  // F0 contract names (kept as aliases so wave-1 code written against them resolves)
-  giltDim: '#b18c4a', //      = gilt2
-  silverDim: '#8b939d', //    = silver3
-  inkOnLand: '#321f0f', //    = labelLand
-  seaLabel: '#bbd2de', //     = labelSea
+  labelClimate: '#030504', // oklch(0.110 0.008 165 / 0.75); alpha in labelClimateAlpha
+  chartBrass: '#e1b761', //   oklch(0.800 0.115 84) the sea chart's wind roses
+  chartBrass2: '#b18c4a', //  oklch(0.660 0.095 80) rhumb lines
+  chartBrassWorn: '#69502e', // oklch(0.450 0.060 75) faint rhumbs
 } as const
 
 export type TokenName = keyof typeof tokens
@@ -50,5 +44,5 @@ export type TokenName = keyof typeof tokens
 export const labelClimateAlpha = 0.75
 /** Post-light OKLab L cap for painted land, both map modes, deserts included. */
 export const landCapL = 0.66
-/** Mean OKLab L of the sea (hue 240-250), continuing the steel family. */
+/** Mean OKLab L of the sea (hue 240-250). */
 export const seaL = 0.34

@@ -8,6 +8,11 @@
  *   pos = T + alt·(0, −sin tilt, cos tilt)          up = +Y, lookAt(T)
  *   setViewOffset so that T projects to screenTargetPx
  *
+ * The lens is defined on a FRAME (CSS px), which need not be the canvas: the canvas may
+ * show only a window of it (Home's canvas covers the part of the horizon frame that is on
+ * screen; theme/choreography.ts). Focal length and every silhouette radius follow the
+ * frame's height; pixel positions stay canvas-relative.
+ *
  * At zoom 0 (alt = alt0, tilt 0) the camera sits at C + (0, 0, CAM_Z), so the
  * silhouette is an exact circle centred on screenTargetPx with radius
  * R = f·Rw/√(CAM_Z² − Rw²). rFromScale / scaleFromR convert between the two.
@@ -26,6 +31,8 @@ export interface CameraParams {
   tilt: number
   screenTargetPx: Vec2 // where the view target T lands on screen (CSS px, canvas-relative)
   viewport: { w: number; h: number }
+  /** the frame the lens is defined on (CSS px); default: the canvas itself */
+  frame?: { w: number; h: number }
   fov: number
 }
 
@@ -45,8 +52,11 @@ export function computeCamera(p: CameraParams, out: PerspectiveCamera): void {
   out.far = out.position.distanceTo(C) + 1.2 * Rw
   const w = Math.max(1, viewport.w)
   const h = Math.max(1, viewport.h)
-  // the full image is centred on T; shift the window so T lands on the target
-  out.setViewOffset(w, h, w / 2 - p.screenTargetPx[0], h / 2 - p.screenTargetPx[1], w, h)
+  const fw = Math.max(1, p.frame?.w ?? w)
+  const fh = Math.max(1, p.frame?.h ?? h)
+  // the frame's image is centred on T; the canvas is the window of it that puts T on the target
+  // (setViewOffset also sets the aspect to the frame's)
+  out.setViewOffset(fw, fh, fw / 2 - p.screenTargetPx[0], fh / 2 - p.screenTargetPx[1], w, h)
   out.updateProjectionMatrix()
 }
 
@@ -87,40 +97,17 @@ const _c = new Vector3()
 const _cam = new Vector3()
 
 /**
- * Projected globe centre and true silhouette radius, CSS px:
- * R = f·Rw/√(d² − Rw²), f = (h/2)/tan(fov/2), d = |cam − C|.
+ * Projected globe centre (canvas-relative) and true silhouette radius, CSS px:
+ * R = f·Rw/√(d² − Rw²), f = (fh/2)/tan(fov/2), d = |cam − C|; fh is the lens frame's height.
  * CameraRig calls it every frame (bug #1) and writes globeState.centerPx/radiusPx.
  */
-export function measureDisc(camera: PerspectiveCamera, outer: Object3D, w: number, h: number) {
+export function measureDisc(camera: PerspectiveCamera, outer: Object3D, w: number, h: number, fh = h) {
   outer.getWorldPosition(_c)
   const Rw = outer.scale.x
   const d = camera.getWorldPosition(_cam).distanceTo(_c)
   _c.project(camera)
   const cx = ((_c.x + 1) / 2) * w
   const cy = ((1 - _c.y) / 2) * h
-  const r = silhouetteR(Rw, d, h, camera.fov)
+  const r = silhouetteR(Rw, d, fh, camera.fov)
   return { cx, cy, r: Math.max(r, 1), d, Rw }
 }
-
-// ———————————————————— choreography table ————————————————————
-
-export type ChoreoSection = 'hero' | 'work' | 'travel' | 'footer'
-/** One choreography target (critique 13). centerPx/Rpx are CSS px of the zoom-0 silhouette. */
-export interface ChoreoEntry {
-  centerPx: Vec2
-  Rpx: number
-  dim: number
-  pinScale: number
-  limbOpacity: number
-}
-export interface ChoreoContext {
-  w: number
-  h: number
-  /** CSS breakpoint (≤ 860 px): travel column collapses, globe sits in the top band */
-  mobile: boolean
-  /** right edge of .travel-col (desktop), 0 on mobile */
-  colRightPx: number
-}
-/** Shape T1's src/theme/choreography.ts must export as `choreography`. */
-export type ChoreographyFn = (section: ChoreoSection, ctx: ChoreoContext) => ChoreoEntry
-

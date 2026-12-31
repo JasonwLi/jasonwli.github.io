@@ -159,20 +159,20 @@ export function updatePinsPx(
   thinPins(out)
 }
 
-/** Kept pins on the small phone hero globe stay at least this far apart (CSS px, x pinScale). */
+/** Kept pins on a small globe stay at least this far apart (CSS px, x pinScale). */
 const THIN_SEP_PX = 13
 const _kept: number[] = []
 
 /**
- * Hero-scale declutter (finish review, phones): on the small hero/work globe the rings
- * of a dense region overlapped into one mass. Greedy by photo count, a pin is drawn
- * only when no stronger pin sits within THIN_SEP_PX; the rest fade out (and are not
- * pickable). Off once travel comes in (every place is reachable there) and never for
- * the active or hovered place.
+ * Small-globe declutter: when the silhouette is small (a phone's band) the rings of a
+ * dense region overlap into one mass. Greedy by photo count, a pin is drawn only when no
+ * stronger pin sits within THIN_SEP_PX; the rest fade out (and are not pickable; the
+ * keyboard still steps to every place). Eases off as the globe grows on screen, by layout or by
+ * zooming in, and never applies to the active or hovered place.
  */
 function thinPins(out: Float32Array) {
   const g = globeState
-  const on = g.isPhone ? 1 - smoothstep(0.35, 0.6, g.travelIn) : 0
+  const on = 1 - smoothstep(180, 260, g.anchors.silhouetteRpx)
   const sep = THIN_SEP_PX * Math.max(0.6, g.anchors.pinScale)
   _kept.length = 0
   for (const i of thinOrder) {
