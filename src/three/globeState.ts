@@ -148,6 +148,8 @@ export const globeState = {
   loadProgress: 0,
   /** a globe surface (loading sphere or real globe) is mounted; pins render only when true (bug #5) */
   surfaceReady: false,
+  /** the model layers the still shows have come up on the live globe (each sets its own; GlobeScene's Handover waits for them) */
+  modelsUp: { monuments: false, towns: false, ships: false },
   mapMode: 'terrain' as MapMode,
   modeMix: 0, // 0 terrain .. 1 climate (damped)
   targetModeMix: 0,
@@ -159,7 +161,7 @@ export const globeState = {
   /** last known pointer (client px), updated on pointermove/pointerdown; hit tests re-run every frame */
   pointer: { x: -1, y: -1, inCanvas: false, overUi: false },
   wheelOwner: 'page' as 'page' | 'globe',
-  viewport: { w: 1, h: 1, freeLeftPx: 0 },
+  viewport: { w: 1, h: 1, freeLeftPx: 0, freeTopPx: 0, freeBottomPx: 1 },
   /** 4 floats per location (locations order): x, y (CSS px), visible 0..1, pickRadiusPx */
   pinsPx: new Float32Array(0),
   lod: { ...LOD_DEFAULT } as LodBus,

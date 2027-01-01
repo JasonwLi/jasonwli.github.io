@@ -311,15 +311,15 @@ export function RouteLine({ reducedMotion }: { reducedMotion: boolean }) {
 
     const lines = [
       // base: incise under-stroke, then silver
-      { ...makeLine(gSolid, tokens.incise, 2.5, false, 20), alpha: 0.55, kind: 'base' as const },
-      { ...makeLine(gDashed, tokens.incise, 2.5, true, 20), alpha: 0.55, kind: 'base' as const },
-      { ...makeLine(gSolid, tokens.silver, 1, false, 21), alpha: 0.75, kind: 'base' as const },
-      { ...makeLine(gDashed, tokens.silver, 1, true, 21), alpha: 0.75, kind: 'base' as const },
+      { ...makeLine(gSolid, tokens.halo, 2.5, false, 20), alpha: 0.55, kind: 'base' as const },
+      { ...makeLine(gDashed, tokens.halo, 2.5, true, 20), alpha: 0.55, kind: 'base' as const },
+      { ...makeLine(gSolid, tokens.paper, 1, false, 21), alpha: 0.75, kind: 'base' as const },
+      { ...makeLine(gDashed, tokens.paper, 1, true, 21), alpha: 0.75, kind: 'base' as const },
       // active legs
-      { ...makeLine(gOvSolid, tokens.incise, 2.75, false, 22), alpha: 0.7, kind: 'overlay' as const },
-      { ...makeLine(gOvDashed, tokens.incise, 2.75, true, 22), alpha: 0.7, kind: 'overlay' as const },
-      { ...makeLine(gOvSolid, tokens.silver, 1.25, false, 23), alpha: 1, kind: 'overlay' as const },
-      { ...makeLine(gOvDashed, tokens.silver, 1.25, true, 23), alpha: 1, kind: 'overlay' as const },
+      { ...makeLine(gOvSolid, tokens.halo, 2.75, false, 22), alpha: 0.7, kind: 'overlay' as const },
+      { ...makeLine(gOvDashed, tokens.halo, 2.75, true, 22), alpha: 0.7, kind: 'overlay' as const },
+      { ...makeLine(gOvSolid, tokens.paper, 1.25, false, 23), alpha: 1, kind: 'overlay' as const },
+      { ...makeLine(gOvDashed, tokens.paper, 1.25, true, 23), alpha: 1, kind: 'overlay' as const },
     ]
     lines[1].line.computeLineDistances()
     const group = new THREE.Group()

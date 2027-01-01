@@ -41,12 +41,12 @@ export function computeLod(
   out.waveFade = smoothstep(3000, 1500, viewKm)
   // vector ribbons fade in exactly as the raster rivers fade out (look.riverOutKm 4500 → 3500)
   out.ribbonFade = smoothstep(4500, 3500, viewKm)
-  // 3D monuments: on at every view on the cube tiers (wide-view miniatures for the curated
+  // 3D monuments: on at every view on every tier (wide-view miniatures for the curated
   // set; the rest join from ~1600 km as they become legible, per landmark in Monuments)
-  out.monument3dFade = cube ? 1 : 0
+  out.monument3dFade = 1
   // glyphs: in 6000 → 5200; out 1100 → 950 (per landmark they hand off earlier, as soon as
-  // that landmark's 3D monument is legible: LandmarkGlyphs + monumentShown; LOW: no lower limit)
-  out.glyphFade = smoothstep(6000, 5200, viewKm) * (cube ? smoothstep(950, 1100, viewKm) : 1)
+  // that landmark's 3D monument is legible: LandmarkGlyphs + monumentShown)
+  out.glyphFade = smoothstep(6000, 5200, viewKm) * smoothstep(950, 1100, viewKm)
   out.treeFade = cube ? smoothstep(1400, 1000, viewKm) * smoothstep(0.05, 0.2, tilt) : 0
   out.labelTier = viewKm > 9000 ? 0 : viewKm > 5000 ? 1 : viewKm > 2500 ? 2 : viewKm > 1000 ? 3 : 4
   // limbFade: the limb fades by limb stage only; anchors.ts writes it once the stage is known
@@ -72,17 +72,9 @@ export const VIEW_GATES = {
   monumentsKm: 1600,
   placeLabelsKm: 2500,
   treesKm: 1400,
-  /** tilt ramp: 0 above, TILT_MAX[tier] at/below */
-  tiltStartKm: 2500,
-  tiltFullKm: 900,
 } as const
 
 /** True when the theme's view controls should show (travel only; caller checks travelIn > 0.55). */
 export function viewControlsVisible(lod: LodBus): boolean {
   return lod.zoom01 > VIEW_GATES.viewControlsZoom01
-}
-
-/** Tilt target for a view span: TILT_MAX · smoothstep(2500, 900, viewKm). */
-export function tiltForViewKm(viewKm: number, tiltMax: number): number {
-  return tiltMax * smoothstep(VIEW_GATES.tiltStartKm, VIEW_GATES.tiltFullKm, viewKm)
 }

@@ -1,6 +1,10 @@
 /*
- * src/styles/tokens.css: THE ASTROLABE, the only colour source for the DOM.
- * Flat fills only: no gradients, noise, sheen or vignettes.
+ * src/styles/tokens.css: HORIZON, the only colour source for the DOM.
+ * A night sky that lightens toward the ground, one near-white ink for every word,
+ * and a sand accent lifted from the globe's own deserts for where you are and what the
+ * globe is for. (One red is kept for a marked pin on the globe itself; no word or rule on
+ * the pages uses it.)
+ * The sky is the one gradient and the globe's rim of air the one glow.
  *
  * Parity: every literal colour here has an sRGB hex twin in src/theme/tokens.ts
  * (the three.js side). `node scripts/check-tokens.mjs` asserts they agree within
@@ -10,75 +14,88 @@
 :root {
   color-scheme: dark;
 
-  /* GROUND: heat-blued steel, raised to the cobalt of fire-bluing (finish review: the
-     earlier L 0.20 C 0.055 read as navy-black); the sea (L 0.34) stays distinct above it */
-  --steel: oklch(0.225 0.088 260); /* #011844 page ground, the mater face, theme-color */
-  --steel-deep: oklch(0.185 0.072 262); /* #021032 lightbox, pin cores, footer plate */
-  --steel-field: oklch(0.26 0.088 258); /* #03224d travel column plate, phone sheet, loading sphere */
-  --steel-raised: oklch(0.288 0.082 257); /* #0c2a52 index row hover (flat), hovered pin core */
-  --incise: oklch(0.125 0.04 264); /* #020516 groove wall of every cut, halos on the globe */
+  /* SKY: blue-black overhead, a deep blue where it meets the ground */
+  --ink: oklch(0.135 0.02 265); /* the top of the sky, the name tag's ground, theme-color */
+  --ink-deep: oklch(0.105 0.016 265); /* the photo viewer, pin cores */
+  --ink-raised: oklch(0.215 0.034 265); /* a photo-viewer button under the pointer, hovered pin core */
+  --ink-field: oklch(0.27 0.05 258); /* the globe before its paint arrives */
+  --halo: oklch(0.09 0.012 265); /* the hard outline under everything drawn over the paint */
+  --sky-mid: oklch(0.155 0.03 265); /* the sky halfway down */
+  --sky-low: oklch(0.205 0.055 265); /* the sky at the foot of the page */
+  --air: oklch(0.73 0.12 262); /* the rim of air around the globe; always mixed toward clear */
 
-  /* FIRE-GILT BRASS: hairlines, scales, one filigree, the name's capitals. Never running text. */
-  --gilt: oklch(0.8 0.115 84); /* #e1b761 cut lines, scale numerals, crest, name, index triangles */
-  --gilt-2: oklch(0.66 0.095 80); /* #b18c4a minor ticks, fillets, pin rings, control boundaries */
-  --gilt-worn: oklch(0.45 0.06 75); /* #69502e long rules at rest, graticule; decorative, never text */
+  /* PAPER: every word, figure and rule */
+  --paper: oklch(0.968 0.006 265); /* names, figures, headings, body */
+  --paper-2: oklch(0.8 0.03 262); /* sentences, figures, handles, the hint */
+  --paper-3: oklch(0.68 0.036 262); /* counts, marks at rest */
+  --rule: oklch(0.31 0.035 265); /* a pressed photo-viewer button; decorative, never text */
+  --rule-strong: oklch(0.53 0.04 265); /* the photo viewer's rule, the scrollbar thumb */
 
-  /* SILVER: every word a person reads */
-  --silver: oklch(0.92 0.008 250); /* #e1e5ea body, names, headings */
-  --silver-2: oklch(0.78 0.014 252); /* #b1b8c0 data lines, roles, meta, nav at rest */
-  --silver-3: oklch(0.66 0.018 255); /* #8b939d counts, hints, credits, leaders */
+  /* SAND: the page in hand, and the mark beside the globe's hint */
+  --sand: oklch(0.85 0.09 82);
+  --sand-hi: oklch(0.91 0.07 84); /* hover and press */
 
-  /* VERMILION: the one active place, and nothing else */
-  --vermilion: oklch(0.64 0.205 33); /* #ee4b2b */
-  --vermilion-hi: oklch(0.7 0.18 36); /* #f96d47 pressed/hover on the active row only */
-
-  /* QUIET LINES (steel, not gilt) */
-  --line: oklch(0.38 0.058 257); /* #2e4361 work row separators, photo frames */
-  --rule: oklch(0.46 0.048 256); /* #465973 dividers that bound UI regions */
-
-  /* SCALE MODULE: shared by the limb, nav, map-mode scale and neatline */
-  --cut: 1px;
-  --tick-minor: 4px;
-  --tick-mid: 7px;
-  --tick-major: 11px;
-  --tick-pitch: 6px;
-  --incise-dx: -0.5px;
-  --incise-dy: -0.5px; /* groove offset: light from upper-left */
+  /* RED: a marked pin on the globe (three.js reads its twin in theme/tokens.ts); nothing on the pages */
+  --post: oklch(0.645 0.2 32);
+  --post-hi: oklch(0.71 0.175 36);
 
   /* BROWSER SURFACES */
-  --focus: oklch(0.86 0.13 86); /* #f7cb65 1.5px ring, 3px offset */
-  --focus-shadow: var(--incise); /* 1px outer incise so the ring holds over the paint and photos */
-  --selection-bg: oklch(0.4 0.075 256); /* #2b496f tempered blue, never gilt or vermilion */
-  --selection-fg: oklch(0.96 0.006 250); /* #eff2f6 */
-  --caret: var(--gilt);
-  --scroll-track: var(--steel);
-  --scroll-thumb: oklch(0.42 0.04 256); /* #3f4e63 */
-  --scroll-thumb-hover: var(--gilt-2);
+  --focus: var(--paper); /* 2px ring, 2px offset */
+  --focus-shadow: var(--halo); /* 1px outer line so the ring holds over the paint and photos */
+  --selection-bg: var(--sand);
+  --selection-fg: var(--ink);
+  --caret: var(--sand);
+  --scroll-track: var(--ink);
+  --scroll-thumb: var(--rule-strong);
+  --scroll-thumb-hover: var(--paper-3);
 
-  /* GLOBE-SIDE: the shader side reads src/theme/tokens.ts (same values) */
+  /* GLOBE-SIDE: the painted map's own inks. Not page colours; the shader side reads
+     src/theme/tokens.ts (same values). */
   --land-cap-L: 0.66;
   --sea-L: 0.34;
-  --label-land: oklch(0.26 0.04 60); /* #321f0f umber ink for ranges and deserts on land */
-  --label-sea: oklch(0.85 0.03 230); /* #bbd2de italic sea and ocean names */
-  --label-climate: oklch(0.125 0.04 264 / 0.75); /* land labels in Climate mode */
+  --label-land: oklch(0.26 0.04 60); /* umber ink for ranges and deserts on land */
+  --label-sea: oklch(0.85 0.03 230); /* italic sea and ocean names */
+  --label-climate: oklch(0.11 0.008 165 / 0.75); /* land labels in Climate mode */
+  --chart-brass: oklch(0.8 0.115 84); /* the sea chart's wind roses */
+  --chart-brass-2: oklch(0.66 0.095 80); /* rhumb lines */
+  --chart-brass-worn: oklch(0.45 0.06 75); /* faint rhumbs */
 
-  /* TYPE: one family, two cuts, regular only (fallback faces in fonts.css) */
-  --font-text: 'Castoro', 'Castoro Fallback', 'Iowan Old Style', Georgia, serif;
-  --font-title: 'Castoro Titling', 'Castoro Titling Fallback', Georgia, serif;
+  /* TYPE: a serif with weight in its feet for the name and the few titles, a grotesque
+     for everything read or pressed (fallback faces in fonts.css) */
+  --font: 'Schibsted Grotesk Variable', 'Schibsted Fallback', 'Helvetica Neue', Arial, sans-serif;
+  --font-display: 'Young Serif', 'Young Serif Fallback', Georgia, serif;
+  --fs-hero: clamp(3.25rem, 2.2rem + 4.4vw, 5.75rem); /* the name on Home */
+  --fs-page: clamp(2.5rem, 1.9rem + 2.6vw, 3.75rem); /* a page's title */
+  --fs-lead: clamp(1.3125rem, 1.9vw, 1.6875rem); /* the line under a title */
+  --fs-row: 1.75rem; /* a row's name on Contact */
+  --fs-head: 1.5rem; /* a Contact row's name on phones */
+  --fs-name: 1.375rem; /* the name in the site header */
+  --fs-text: 1.125rem; /* sentences on the pages */
+  --fs-body: 0.9375rem;
+  --fs-small: 0.8125rem;
+  --fs-micro: 0.75rem;
+
+  /* MEASURES */
+  --pad: 2rem; /* the site header's margin before a page sets its own */
+  --page-pad: clamp(1.25rem, 5vw, 4.5rem); /* the pages' margin */
+  --hair: 1px;
 
   /* MOTION */
-  --ease-burin: cubic-bezier(0.45, 0, 0.2, 1); /* draw-on: a steady cut, a soft lift */
-  --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
-  --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
-  --t-micro: 160ms;
-  --t-panel: 360ms;
-  --t-engrave: 900ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --t-micro: 120ms;
+  --t-post: 180ms;
+  --t-panel: 240ms;
+  --t-page: 420ms; /* one page handing over to the next: the name and the globe travel */
+  --t-focus: 640ms; /* Home's globe rising into the page when it is taken in hand, and setting back */
 
   /* LAYERS */
-  --z-canvas: 0;
-  --z-instrument: 1;
-  --z-content: 2;
-  --z-nav: 10;
-  --z-sheet: 20;
+  --z-hud: 1;
   --z-lightbox: 30;
+}
+
+/* <= 860 px (phones): the measure every page shares */
+@media (max-width: 860px) {
+  :root {
+    --pad: 1rem;
+  }
 }

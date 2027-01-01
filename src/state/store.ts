@@ -11,6 +11,9 @@ interface SiteState {
   setActive: (loc: TravelLocation | null) => void
   setHovered: (loc: TravelLocation | null) => void
   setLightbox: (v: { location: TravelLocation; index: number } | null) => void
+  /** the globe is in hand: Home has brought it up into the page (src/pages/focus.ts) */
+  focused: boolean
+  setFocused: (v: boolean) => void
 
   mapMode: MapMode
   /** also writes globeState.mapMode + targetModeMix */
@@ -34,6 +37,8 @@ export const useSite = create<SiteState>()((set) => ({
   setActive: (active) => set({ active }),
   setHovered: (hovered) => set({ hovered }),
   setLightbox: (lightbox) => set({ lightbox }),
+  focused: false,
+  setFocused: (focused) => set({ focused }),
 
   mapMode: 'terrain',
   setMapMode: (mapMode) => {

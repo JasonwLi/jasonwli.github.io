@@ -2,16 +2,19 @@
 // Headless screenshot + console check for the site.
 //
 //   node scripts/shot.mjs --url http://localhost:5199 --params 'rafshim=1&debug=1&tier=mid' \
-//     --scroll travel --view 'lat=46,lon=10,km=600,tilt=0.45' --mode climate \
+//     --view 'lat=46,lon=10,km=600,tilt=0.45' --mode climate \
 //     --w 1440 --h 900 --dpr 1 --wait 5000 --probe 700,450 --out scripts/.cache/shots/x.png
 //
 // Flags
 //   --url          base URL (default http://localhost:5199)
+//   --path         the page to load: / (default: Home, with the globe), /about/ or /contact/
 //   --params       query string; rafshim=1 is ALWAYS added (hidden/headless Chrome freezes rAF;
 //                  src/dev-errors.ts installs a timer shim). Pass tier= explicitly: the tier probe
 //                  classifies headless SwiftShader as LOW.
 //   --wait-server  poll the URL for up to 30 s before loading (use after serve.sh start)
-//   --scroll       hero|work|travel|contact (element.scrollIntoView, instant)
+//   --scroll       an element id (element.scrollIntoView, instant)
+//   --click        a CSS selector to click once the page has loaded (e.g. '.row[data-slug="porto-pt"]')
+//   --touch        emulate a touch phone (pointer: coarse), for the 44 px target rules
 //   --view         'lat=..,lon=..,km=..,tilt=..' -> window.__globe.setView(...)
 //   --mode         terrain|climate -> window.__globe.setMode(...)
 //   --wait         ms to wait after load/scroll/view (default 5000)
@@ -53,7 +56,8 @@ const DPR = Number(args.dpr ?? 1)
 const WAIT = Number(args.wait ?? 5000)
 const OUT = String(args.out ?? 'scripts/.cache/shots/shot.png')
 const ignore = args.ignore ? new RegExp(String(args.ignore)) : null
-const url = `${base}/?${params.toString()}`
+const path = `/${String(args.path ?? '/').replace(/^\/+|\/+$/g, '')}/`.replace('//', '/')
+const url = `${base}${path}?${params.toString()}`
 
 async function waitServer(u) {
   const t0 = Date.now()
@@ -81,7 +85,7 @@ const browser = await puppeteer.launch({
 let failed = false
 try {
   const page = await browser.newPage()
-  await page.setViewport({ width: W, height: H, deviceScaleFactor: DPR })
+  await page.setViewport({ width: W, height: H, deviceScaleFactor: DPR, hasTouch: !!args.touch, isMobile: !!args.touch })
   const consoleErrs = []
   page.on('console', (m) => {
     if (m.type() === 'error') consoleErrs.push(m.text())
@@ -102,6 +106,11 @@ try {
       if (!el) throw new Error(`no #${id}`)
       el.scrollIntoView({ block: 'start', behavior: 'instant' })
     }, id)
+  }
+  if (args.click) {
+    const sel = String(args.click)
+    await page.waitForSelector(sel, { timeout: 15000 })
+    await page.evaluate((sel) => document.querySelector(sel).click(), sel)
   }
   if (args.view) {
     const v = Object.fromEntries(

@@ -3,8 +3,7 @@
  *
  * Critique amendments: inked in tokens.labelLand (umber engraved on the paint; climate
  * mode moves toward tokens.labelClimate like the land labels), shown only when
- * travelIn > 0.35 and viewKm is between 1000 and 6000 (LOW has no 3D monuments, so its
- * band runs down to its 1200 km floor), no visited brightness, never vermilion.
+ * travelIn > 0.35 and viewKm is between 1000 and 6000, no visited brightness, never vermilion.
  * Finish review: the hand-off to the 3D monuments is per landmark — a glyph stays until
  * its own 3D form is drawn (monumentShown: the wide-view miniature set at any zoom, the
  * rest once legible), so no landmark is drawn twice and none blinks out between the
@@ -21,7 +20,6 @@ import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { ARCHETYPES } from '../../data/landmarks'
 import { tokens, labelClimateAlpha } from '../../theme/tokens'
-import { useSite } from '../../state/store'
 import { globeState } from '../globeState'
 import { sceneRefs } from '../sceneRefs'
 import { LIFT } from '../geo/radii'
@@ -127,7 +125,6 @@ const fragmentShader = /* glsl */ `
 export function LandmarkGlyphs() {
   const size = useThree((s) => s.size)
   const camera = useThree((s) => s.camera)
-  const tier = useSite((s) => s.tier)
   const reducedMotion = useMemo(() => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false, [])
 
   const parts = useMemo(() => {
@@ -204,8 +201,7 @@ export function LandmarkGlyphs() {
     const lod = g.lod
     const inner = sceneRefs.inner
     const p = parts
-    const low = tier === 'low'
-    const band = smoothstep(6000, 5200, lod.viewKm) * (low ? 1 : smoothstep(950, 1100, lod.viewKm))
+    const band = smoothstep(6000, 5200, lod.viewKm) * smoothstep(950, 1100, lod.viewKm)
     const gate = disabled || !g.surfaceReady ? 0 : smoothstep(0.35, 0.5, g.travelIn) * band * (1 - g.dim)
     let any = false
     for (let i = 0; i < p.alpha.length; i++) if (p.alpha[i] > 0.003) any = true

@@ -16,8 +16,8 @@ value so bilinear sampling never fades at a coast; open ocean is neutral (0, 0.5
      how much of the painted ground turns russet / ochre / amber in autumn and goes
      bare brown-grey in winter.
 
-Sources (masters, 1 arc-min): Köppen-Geiger 1991-2020 (Beck et al. 2023, land-filled:
-bake/physical/fill/koppen_filled), MODIS IGBP land cover (bake/paint/fill/igbp_filled),
+Sources (masters, 1 arc-min): our own climate zones in the Köppen scheme (bake_climate.py,
+lib/climate.py: bake/physical/fill/zone), MODIS IGBP land cover (bake/paint/fill/igbp_filled),
 land coverage. Forest type comes from IGBP: 3 deciduous needleleaf (larch) and 4 deciduous
 broadleaf = deciduous, 1 evergreen needleleaf and 2 evergreen broadleaf = evergreen,
 5 mixed = 0.6 deciduous, 8/9 (woody) savanna and 14 crop mosaic partial. The Köppen gate
@@ -99,7 +99,7 @@ def block(a: np.ndarray) -> np.ndarray:
 
 
 def main():
-    kop = np.load(ROOT / "scripts/data/bake/physical/fill/koppen_filled.u8.npy", mmap_mode="r")
+    kop = np.load(ROOT / "scripts/data/bake/physical/fill/zone.u8.npy", mmap_mode="r")
     igbp = np.load(ROOT / "scripts/data/bake/paint/fill/igbp_filled.u8.npy", mmap_mode="r")
     land = load_master("land.u8")
     assert kop.shape == igbp.shape == land.shape == (H * F, W * F), (kop.shape, igbp.shape, land.shape)

@@ -174,7 +174,7 @@ export class MapLabelSystem {
       if (land) {
         text.outlineColor = LAND_TONE
       } else if (INLAND_WATER.has(l.k)) {
-        text.outlineColor = tokens.incise
+        text.outlineColor = tokens.halo
       }
       text.sync(() => {
         const bb = text.textRenderInfo?.blockBounds

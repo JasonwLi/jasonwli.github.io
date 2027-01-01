@@ -1,12 +1,11 @@
 #!/usr/bin/env node
-// WCAG 2.x contrast of THE ASTROLABE palette, read from src/styles/tokens.css
-// (replaces scratchpad/plan/front_contrast.py; critique "Verify commands").
+// WCAG 2.x contrast of the site's palette (Horizon), read from src/styles/tokens.css.
 //
 //   node scripts/check-contrast.mjs
 //
 // Each pair is [foreground, background, minimum, why]. Exit 1 if any pair is
-// under its minimum. Minimums: running text 7 (AAA, T1 acceptance), data and
-// meta 4.5 (AA), the smallest text tone 4.5, non-text marks 3 (1.4.11).
+// under its minimum. Minimums: running text 7 (AAA), data and meta 4.5 (AA),
+// non-text marks 3 (1.4.11).
 import { readCssTokens, resolveColour } from './check-tokens.mjs'
 
 const css = readCssTokens()
@@ -29,31 +28,28 @@ const NON_TEXT = 3
 /** [fg, bg, min, role] */
 const PAIRS = [
   // every word a person reads
-  ['--silver', '--steel', TEXT_BODY, 'body text on the steel field'],
-  ['--silver', '--steel-field', TEXT_BODY, 'body text on the travel column plate'],
-  ['--silver', '--steel-deep', TEXT_BODY, 'body text on the lightbox / footer plate'],
-  ['--silver', '--steel-raised', TEXT_BODY, 'index row name on hover'],
-  ['--silver-2', '--steel', TEXT, 'data lines, roles, nav at rest'],
-  ['--silver-2', '--steel-field', TEXT, 'data lines in the column'],
-  ['--silver-2', '--steel-raised', TEXT, 'data on a hovered row'],
-  ['--silver-3', '--steel', TEXT, 'counts, hints, credits'],
-  ['--silver-3', '--steel-field', TEXT, 'counts in the index'],
-  ['--silver-3', '--steel-raised', TEXT, 'count on a hovered row'],
-  ['--silver-3', '--steel-deep', TEXT, 'lightbox counter'],
-  // gilt text: the name crest and the scale numerals (Titling 10-11 px and up)
-  ['--gilt', '--steel', TEXT, 'name crest, limb numerals'],
-  ['--gilt', '--steel-field', TEXT, 'numerals over the column plate'],
-  ['--gilt-2', '--steel', TEXT, 'numerals 11 px and up in gilt-2'],
+  ['--paper', '--ink', TEXT_BODY, 'names, titles and sentences on the sky; the name tag on the globe'],
+  ['--paper', '--sky-low', TEXT_BODY, 'the same, at the foot of the sky (its lightest stretch)'],
+  ['--paper-2', '--ink', TEXT, 'second-voice words: figures, handles, the hint, the name tag\'s second line'],
+  ['--paper-2', '--sky-low', TEXT, 'second-voice words at the foot of the sky'],
+  ['--paper-3', '--ink', TEXT, 'third-voice words: counts and marks at rest'],
+  ['--paper-3', '--sky-low', TEXT, 'third-voice words at the foot of the sky'],
+  ['--sand-hi', '--ink', TEXT, 'a header link while it is pressed'],
+  ['--paper', '--ink-deep', TEXT_BODY, 'caption in the photo viewer'],
+  ['--paper-3', '--ink-deep', TEXT, 'photo viewer counter'],
   // browser surfaces
   ['--selection-fg', '--selection-bg', TEXT_BODY, 'selected text'],
-  ['--focus', '--steel', NON_TEXT, 'focus ring on steel'],
-  ['--focus', '--steel-field', NON_TEXT, 'focus ring on the column plate'],
-  ['--focus', '--steel-raised', NON_TEXT, 'focus ring on a hovered row'],
-  ['--scroll-thumb-hover', '--scroll-track', NON_TEXT, 'scrollbar thumb on hover'],
+  ['--focus', '--ink', NON_TEXT, 'focus ring on the sky'],
+  ['--focus', '--sky-low', NON_TEXT, 'focus ring at the foot of the sky'],
+  ['--focus', '--ink-deep', NON_TEXT, 'focus ring in the photo viewer'],
+  ['--scroll-thumb', '--scroll-track', NON_TEXT, 'scrollbar thumb'],
   // non-text marks
-  ['--gilt-2', '--steel-field', NON_TEXT, 'control boundaries (map-mode ticks, pin rings)'],
-  ['--vermilion', '--steel', NON_TEXT, 'the active place mark on steel'],
-  ['--vermilion', '--steel-field', NON_TEXT, 'the star-pointer on the column plate'],
+  ['--paper-2', '--ink-deep', NON_TEXT, 'photo viewer buttons at rest'],
+  ['--paper', '--ink-raised', NON_TEXT, 'a photo viewer button under the pointer'],
+  ['--rule-strong', '--ink', NON_TEXT, 'the rule under a link in a sentence; the viewer\'s rule'],
+  ['--rule-strong', '--sky-low', NON_TEXT, 'the same, at the foot of the sky'],
+  ['--sand', '--ink', NON_TEXT, 'the mark under the page in hand; the mark beside the hint'],
+  ['--sand', '--sky-low', NON_TEXT, 'the same, at the foot of the sky'],
 ]
 
 let fails = 0
@@ -66,9 +62,8 @@ for (const [fg, bg, min, why] of PAIRS) {
 }
 // informational: decorative tones that must never carry text
 for (const [fg, bg] of [
-  ['--gilt-worn', '--steel'],
-  ['--rule', '--steel-field'],
-  ['--line', '--steel'],
+  ['--rule', '--ink'],
+  ['--rule', '--ink-raised'],
 ]) {
   console.log(`${fg.padEnd(16)} ${bg.padEnd(16)} ${ratio(fg, bg).toFixed(2).padStart(6)}     -  info (decorative only, never text)`)
 }

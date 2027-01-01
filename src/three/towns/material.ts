@@ -1,9 +1,8 @@
 /**
- * Town material: the monument material (three painted face tones, upper-left key light,
- * OKLab L cap 0.70, inverted-hull ink outline) with the ships' two changes for a 14-36 px
- * token: a per-instance alpha (iAlpha: a town fades in, out at the horizon and with the
- * section dim instead of popping; transparent, still depth-writing) and no engraved
- * hatching (on a 4 px cottage it reads as noise; the threshold moves past any town size).
+ * Town material: the monument material (one soft light ramp, the painted wash, upper-left
+ * key light, OKLab L cap 0.70, a soft edge in the paint's own darker tone) with one change
+ * for a 14-36 px token: a per-instance alpha (iAlpha: a town fades in, out at the horizon
+ * and with the section dim instead of popping; transparent, still depth-writing).
  */
 import * as THREE from 'three'
 import { makeMonumentMaterial, attachInstanceAttributes, type MonumentUniforms } from '../monuments/material'
@@ -20,7 +19,6 @@ export function makeTownMaterial(): THREE.ShaderMaterial & { uniforms: MonumentU
   vs = patch(vs, 'vCol = aCol;', 'vCol = aCol;\n    vAlpha = iAlpha;')
   let fs = m.fragmentShader
   fs = patch(fs, 'varying float vHPx;', 'varying float vHPx;\n  varying float vAlpha;')
-  fs = patch(fs, 'float hatchOn = smoothstep(20.0, 26.0, vHPx);', 'float hatchOn = smoothstep(90.0, 110.0, vHPx);')
   fs = patch(fs, 'gl_FragColor = vec4(col, 1.0);', 'if (vAlpha < 0.004) discard;\n    gl_FragColor = vec4(col, vAlpha);')
   m.vertexShader = vs
   m.fragmentShader = fs

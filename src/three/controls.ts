@@ -2,6 +2,15 @@
  * Pointer / wheel / pinch / double-click controls, the anchor solver and the
  * programmatic view API (C1).
  *
+ * A drag that starts on the globe turns it, with the grabbed point kept under the pointer.
+ * The wheel, a pinch (two fingers, or the trackpad's) and a double-click zoom about the
+ * point under them; the keyboard's plus and minus do the same from the globe's stop
+ * (hud/GlobeKeys). On a page that scrolls, the plain wheel is left to the page.
+ *
+ * The page rests at the horizon (theme/choreography.ts): the middle of the zoom range.
+ * Zooming out straightens the view to a dome, zooming in settles it to the close map's
+ * lean (horizonTilt).
+ *
  * Zoom lives in log space as a DEPTH below the choreographed framing:
  *   depth = ln maxViewKm − ln viewKm   (0 = widest, ln(max/min) = the tier floor)
  * so the choreography can change maxViewKm (section scroll, resize) without
@@ -13,47 +22,42 @@
  * (yaw, pitch) so that the globe-local direction projects to the target pixel at
  * the TARGET pose (target viewKm and tilt), with a numeric Jacobian.
  *
- * F0 bug fixes kept: #1 per-frame disc hit-test and wheel owner, #2 Lenis glide,
- * #3 hover clears on drag and re-picks at 10 Hz, #4 pinch anchored at the
- * midpoint, #7 zoom gestures are travel-only.
+ * F0 bug fixes kept: #1 per-frame disc hit-test and wheel owner, #3 hover clears on drag
+ * and re-picks at 10 Hz, #4 pinch anchored at the midpoint.
  */
 import * as THREE from 'three'
 import { globeState, type Vec2 } from './globeState'
 import { facingAngles, nearestAngle } from './globeMath'
 import { sceneRefs } from './sceneRefs'
 import { pickPin } from './instrument/pinsPx'
-import { LIMB, instrumentLayout, limbFor } from './instrument/anchors'
-import { PING_RADIUS } from './instrument/StarPins'
 import { locations, type TravelLocation } from '../data/travel'
 import { useSite } from '../state/store'
-import { getLenis } from '../hooks/useLenis'
-import { CAM_Z, FOV, altFromViewKm, camDistance, computeCamera, silhouetteR, viewKmFromAlt } from './camera'
+import { FOV, computeCamera } from './camera'
 import { TILT_MAX } from './geo/radii'
-import { tiltForViewKm } from './lod'
+import { horizonTilt } from '../theme/choreography'
 
 /** re-pick period for hover under a still pointer, ms */
 const REPICK_MS = 100
 /** DOM regions that own the pointer even when they overlap the disc */
-const UI_SELECTOR = '.travel-col, .gallery, .lightbox, .site-nav, .instrument-ui'
+const UI_SELECTOR = '.lightbox, .hud-ui'
 const PITCH_MAX = 1.25
 /** wheel: ln(viewKm) per deltaY px (mouse / trackpad scroll) and per ctrl-pinch px */
 const WHEEL_K = 0.0016
 const PINCH_K = 0.01
-/** fully zoomed out + wheel-out this long hands the wheel to the page */
-const ESCAPE_MS = 350
-const ESCAPE_IDLE_MS = 250
 const INERTIA_WINDOW_MS = 80
 const INERTIA_DECAY = 4
-/** the theme's sight point: the active place rests at 0.42 R along the bearing β */
-const SIGHT_FRAC = 0.42
 const ANCHOR_TOL_PX = 2
 
 // ———————————————————— shared view state ————————————————————
 
-/** Zoom depth below the framing (see header). tiltOverride: debug setView only. */
+/**
+ * Zoom depth below the framing (see header). restDepth: the horizon, where the page rests
+ * (CameraRig writes it every frame). tiltOverride: debug setView only.
+ */
 export const view = {
   depth: 0,
   targetDepth: 0,
+  restDepth: 0,
   tiltOverride: null as number | null,
 }
 
@@ -64,6 +68,9 @@ export const rig = {
   screenTargetPx: [0, 0] as Vec2,
   w: 1,
   h: 1,
+  /** the frame the lens is defined on, CSS px (camera.ts): the canvas shows a window of it */
+  fw: 1,
+  fh: 1,
   lnMax: Math.log(20000),
   lnMin: Math.log(500),
 }
@@ -78,9 +85,9 @@ function clampDepth(d: number): number {
 export function viewKmAtDepth(depth: number): number {
   return Math.exp(rig.lnMax - depth)
 }
-/** Tilt for a view span: debug override, else TILT_MAX[tier]·smoothstep(2500, 900, viewKm). */
+/** Tilt for a view span: debug override, else the horizon's curve (dome, horizon, close map). */
 export function tiltFor(viewKm: number): number {
-  return view.tiltOverride ?? tiltForViewKm(viewKm, TILT_MAX[globeState.tier])
+  return view.tiltOverride ?? horizonTilt(viewKm, Math.exp(rig.lnMax), TILT_MAX[globeState.tier])
 }
 
 // ———————————————————— projection helpers ————————————————————
@@ -99,7 +106,7 @@ const _q = new THREE.Quaternion()
 /** Pose the scratch camera at the rig with the given view span and tilt. */
 function poseScratch(viewKm: number, tilt: number): THREE.PerspectiveCamera {
   computeCamera(
-    { C: rig.C, Rw: rig.s, viewKm, tilt, screenTargetPx: rig.screenTargetPx, viewport: { w: rig.w, h: rig.h }, fov: FOV },
+    { C: rig.C, Rw: rig.s, viewKm, tilt, screenTargetPx: rig.screenTargetPx, viewport: { w: rig.w, h: rig.h }, frame: { w: rig.fw, h: rig.fh }, fov: FOV },
     scratchCam,
   )
   scratchCam.updateMatrixWorld()
@@ -219,7 +226,7 @@ function applySolve(sol: AnchorSolve): boolean {
 /** Angular-rate fallback (sky at tilt, off-disc drags): k = (viewKm/6371)/h rad per px. */
 function rateRotate(dxPx: number, dyPx: number) {
   const g = globeState
-  const k = viewKmAtDepth(view.targetDepth) / 6371 / Math.max(1, rig.h)
+  const k = viewKmAtDepth(view.targetDepth) / 6371 / Math.max(1, rig.fh)
   g.targetYaw += dxPx * k
   g.targetPitch = THREE.MathUtils.clamp(g.targetPitch + dyPx * k, -PITCH_MAX, PITCH_MAX)
 }
@@ -266,19 +273,25 @@ function toCanvas(clientX: number, clientY: number): Vec2 {
 }
 
 /**
- * Programmatic view controls (the theme's keyboard-accessible Zoom in / Zoom out /
- * Reset view). zoomBy(factor, aboutPx?): factor > 1 zooms in (the theme uses ×1.6
- * steps); aboutPx is a client-px anchor, default the view centre (screenTargetPx).
- * resetView(): back to the choreographed framing (depth 0, no tilt).
+ * Programmatic view controls (the keyboard's plus, minus and 0; the debug hooks).
+ * zoomBy(factor, aboutPx?): factor > 1 zooms in; aboutPx is a client-px anchor, default the
+ * view target. zoomAbout is the same with a canvas-px anchor. resetView(): back to the
+ * horizon, where the page rests (the globe keeps the way it is turned).
  */
 export const globeActions = {
   zoomBy(factor: number, aboutPx?: [number, number]): void {
     if (!(factor > 0)) return
     zoomAt(Math.log(factor), aboutPx ? toCanvas(aboutPx[0], aboutPx[1]) : null)
   },
+  zoomAbout(factor: number, x: number, y: number): void {
+    if (!(factor > 0)) return
+    zoomAt(Math.log(factor), [x, y])
+  },
   resetView(): void {
-    view.targetDepth = 0
+    view.targetDepth = view.restDepth
     view.tiltOverride = null
+    held.dir = null
+    stopInertia()
     globeState.lastInteraction = performance.now()
   },
 }
@@ -291,7 +304,6 @@ export const globeActions = {
 export function debugSetView(v: { lat?: number; lon?: number; km?: number; tilt?: number }): void {
   const g = globeState
   stopInertia()
-  fly = null
   g.autoRotate = false
   g.lastInteraction = performance.now()
   if (v.km !== undefined && v.km > 0) {
@@ -309,98 +321,6 @@ export function debugSetView(v: { lat?: number; lon?: number; km?: number; tilt?
     g.targetPitch = THREE.MathUtils.clamp(f.pitch, -PITCH_MAX, PITCH_MAX)
     g.yaw = g.targetYaw
     g.pitch = g.targetPitch
-  }
-}
-
-// ———————————————————— fly-to (critique blocker 1) ————————————————————
-
-let fly: { loc: TravelLocation; t0: number; dir: THREE.Vector3; depth: number } | null = null
-
-/**
- * Fly to a place when its gallery opens. The view keeps its zoom when zoom01 < 0.05;
- * otherwise it zooms out to max(current, the largest view that keeps limbStage
- * 'full'). The place rests at the theme's sight point: 0.42 R from the projected
- * centre along anchors.sightBearing (β), solved with solveAnchor; near the poles
- * the nearest reachable bearing is used. Re-solved every frame (tickFly) until the
- * user interacts, so a fly started from the hero lands right after the scroll glide.
- */
-export function flyTo(loc: TravelLocation, reducedMotion: boolean): void {
-  const g = globeState
-  stopInertia()
-  const zoom01 = g.lod.zoom01
-  let depth = view.targetDepth
-  if (zoom01 >= 0.05) {
-    // deepest depth whose silhouette still fits the full limb
-    // the instrument's live free rect and limb table (phones: 28 px compact limb, top 52% band)
-    const F = instrumentLayout.free
-    const fit = Math.min(F.x1 - F.x0, F.y1 - F.y0) / 2 - 8
-    const Rmax = fit - limbFor(fit - LIMB.full.rim, instrumentLayout.mobile).rim - 2
-    if (Rmax > 0) {
-      const f = rig.h / 2 / Math.tan((FOV * Math.PI) / 360)
-      const d = Math.sqrt(rig.s * rig.s + ((f * rig.s) / Rmax) ** 2)
-      const vFull = viewKmFromAlt(Math.max(d - rig.s, 1e-4), rig.s)
-      depth = Math.min(depth, Math.max(0, rig.lnMax - Math.log(vFull)))
-    } else depth = 0
-  }
-  fly = {
-    loc,
-    t0: performance.now(),
-    dir: new THREE.Vector3(),
-    depth,
-  }
-  // globe-local direction of the place (latLonToVec3 convention, unit)
-  const phi = ((90 - loc.lat) * Math.PI) / 180
-  const theta = ((loc.lon + 180) * Math.PI) / 180
-  fly.dir.set(-Math.sin(phi) * Math.cos(theta), Math.cos(phi), Math.sin(phi) * Math.sin(theta))
-  view.targetDepth = clampDepth(depth)
-  tickFly(reducedMotion, true)
-}
-
-/** Solve the fly target for the current framing (called every frame by CameraRig). */
-export function tickFly(reducedMotion: boolean, first = false): void {
-  if (!fly) return
-  const g = globeState
-  const { active } = useSite.getState()
-  if (active !== fly.loc || g.lastInteraction > fly.t0 || g.dragging) {
-    fly = null
-    return
-  }
-  view.targetDepth = clampDepth(fly.depth)
-  const vk = viewKmAtDepth(view.targetDepth)
-  const tilt = tiltFor(vk)
-  const cam = poseScratch(vk, tilt)
-  // projected centre and silhouette radius at the target pose
-  _v.copy(rig.C).project(cam)
-  const cx = ((_v.x + 1) / 2) * rig.w
-  const cy = ((1 - _v.y) / 2) * rig.h
-  const alt = Math.min(altFromViewKm(vk, rig.s), Math.max(CAM_Z - rig.s, 1e-4))
-  const R = silhouetteR(rig.s, camDistance(rig.s, alt, tilt), rig.h)
-  const f0 = facingAngles(fly.loc.lat, fly.loc.lon)
-  const yaw0 = nearestAngle(f0.yaw, first ? g.yaw : g.targetYaw)
-  const pitch0 = THREE.MathUtils.clamp(f0.pitch, -PITCH_MAX, PITCH_MAX)
-  const beta = g.anchors.sightBearing
-  let best: AnchorSolve | null = null
-  let fallback: AnchorSolve | null = null
-  // β first, then the nearest reachable bearing (poles: the pitch clamp), alternating ±15°
-  for (let k = 0; k <= 24; k++) {
-    const off = k === 0 ? 0 : (k % 2 === 1 ? 1 : -1) * Math.ceil(k / 2) * ((15 * Math.PI) / 180)
-    const b = beta + off
-    const target: Vec2 = [cx + Math.cos(b) * SIGHT_FRAC * R, cy + Math.sin(b) * SIGHT_FRAC * R]
-    const sol = solveAnchor(fly.dir, target, { viewKm: vk, tilt, yaw0, pitch0, iters: 10, radius: PING_RADIUS })
-    if (!sol.front) continue
-    if (sol.err <= ANCHOR_TOL_PX) {
-      best = sol
-      break
-    }
-    if (!fallback || sol.err < fallback.err) fallback = sol
-  }
-  best ??= fallback
-  g.targetYaw = best ? best.yaw : yaw0
-  g.targetPitch = best ? best.pitch : pitch0
-  if (reducedMotion) {
-    g.yaw = g.targetYaw
-    g.pitch = g.targetPitch
-    view.depth = view.targetDepth
   }
 }
 
@@ -431,31 +351,51 @@ export function tickInertia(dt: number): void {
 // ———————————————————— ownership + per-frame upkeep ————————————————————
 
 let lastPick = 0
-let escapeActive = false
-let lastWheelT = 0
-let wheelOutStart = 0
+let hoverHeld = false
+/** the surface point a drag holds (globe-local) and where the pointer holding it is (client px) */
+const grab = { dir: null as THREE.Vector3 | null, x: 0, y: 0 }
+/** where the rig put the view target last frame: a change means the page moved the globe's frame */
+const lastTarget: Vec2 = [Number.NaN, Number.NaN]
+/**
+ * Something other than the pointer points at a place (the keyboard stepping through the
+ * places): its pin takes the hover state and the canvas's own re-pick stands down until
+ * released (null), or until the pointer moves over the canvas again.
+ */
+export function holdHover(loc: TravelLocation | null): void {
+  hoverHeld = loc !== null
+  const { hovered, setHovered } = useSite.getState()
+  if (hovered !== loc) setHovered(loc)
+}
 
 /** true when canvas point (x, y) lies on the projected globe disc (per-frame disc) */
 function onDiscCanvas(x: number, y: number): boolean {
-  const g = globeState
-  return Math.hypot(x - g.centerPx[0], y - g.centerPx[1]) < g.radiusPx * 1.01
+  // a ray, not the measured disc: at the horizon the globe is far off the lens axis and its
+  // silhouette on screen is not a circle
+  return rayLocal(x, y, 'current') !== null
 }
 function onDisc(clientX: number, clientY: number): boolean {
   if (!canvasEl) return false
   const [x, y] = toCanvas(clientX, clientY)
   return onDiscCanvas(x, y)
 }
+/** true when a point of the window (client px) is on the globe itself, not the sky around it */
+export function overGlobe(clientX: number, clientY: number): boolean {
+  return onDisc(clientX, clientY)
+}
+/** a visitor has taken the globe in hand (a press, a turn, a zoom): Home brings it up (src/pages/focus.ts) */
+function engage() {
+  const { focused, setFocused } = useSite.getState()
+  if (!focused) setFocused(true)
+}
 
-function wheelOwnerNow(now: number): 'page' | 'globe' {
+/** the wheel is the globe's while the pointer is on the globe itself; the sky around it is the page's */
+function wheelOwnerNow(): 'page' | 'globe' {
   const g = globeState
-  if (escapeActive && now - lastWheelT > ESCAPE_IDLE_MS) escapeActive = false
-  return g.travelIn > 0.55 &&
-    g.pointer.inCanvas &&
-    !g.pointer.overUi &&
-    (g.pointerInGlobe || g.lod.zoom01 > 0.001) &&
-    !escapeActive
-    ? 'globe'
-    : 'page'
+  return g.travelIn > 0.55 && g.pointer.inCanvas && !g.pointer.overUi && g.pointerInGlobe ? 'globe' : 'page'
+}
+/** a page taller than its window keeps the plain wheel for scrolling */
+function pageScrolls(): boolean {
+  return document.documentElement.scrollHeight > window.innerHeight + 1
 }
 
 function refreshPointerTarget(x: number, y: number) {
@@ -473,6 +413,17 @@ function refreshPointerTarget(x: number, y: number) {
 export function tickControls(now: number): void {
   const g = globeState
   const p = g.pointer
+  // the page is moving the globe's frame under a held press (Home lifting the globe as it is
+  // taken in hand, a window resized): the globe keeps the way it is turned and travels with
+  // its frame, as the still under it does, and the press takes hold of whatever has come
+  // under the pointer. Only the pointer's own movement turns the globe
+  const [tx, ty] = rig.screenTargetPx
+  if (g.dragging && grab.dir && (tx !== lastTarget[0] || ty !== lastTarget[1])) {
+    const [x, y] = toCanvas(grab.x, grab.y)
+    grab.dir = rayLocal(x, y, 'target') ?? grab.dir
+  }
+  lastTarget[0] = tx
+  lastTarget[1] = ty
   if (p.x < 0) {
     g.pointerInGlobe = false
     g.wheelOwner = 'page'
@@ -485,31 +436,79 @@ export function tickControls(now: number): void {
     refreshPointerTarget(p.x, p.y)
   }
   g.pointerInGlobe = onDisc(p.x, p.y)
-  g.wheelOwner = wheelOwnerNow(now)
+  g.wheelOwner = wheelOwnerNow()
 
-  if (repick && !g.dragging && canvasEl) {
+  if (repick && !g.dragging && canvasEl && !hoverHeld) {
     const { hovered, setHovered } = useSite.getState()
     const idx = p.inCanvas ? pickPin(p.x, p.y, canvasEl) : -1
     const hit = idx >= 0 ? locations[idx] : null
     if (hit !== hovered) setHovered(hit)
-    const cur = hit ? 'pointer' : ''
+    const cur = restCursor(!!hit)
     if (canvasEl.style.cursor !== cur) canvasEl.style.cursor = cur
   }
 }
 
+/** the canvas's cursor when nothing is held: a pin is pressed, the globe is grabbed, the sky is nothing */
+function restCursor(onPin: boolean): string {
+  return onPin ? 'pointer' : globeState.pointerInGlobe ? 'grab' : ''
+}
+
+/** Turn by a screen distance (the keyboard's arrow keys): the same rate as an off-disc drag. */
+export function turnBy(dxPx: number, dyPx: number): void {
+  stopInertia()
+  rateRotate(dxPx, dyPx)
+  globeState.lastInteraction = performance.now()
+}
+
+const _turn = new THREE.Vector3()
+/**
+ * Turn the globe so a place rests at canvas px (x, y); if no pose puts it there (too near a
+ * pole for the pitch limit), face it as nearly as the limits allow.
+ */
+export function turnTo(loc: TravelLocation, x: number, y: number): void {
+  const g = globeState
+  stopInertia()
+  // globe-local direction of the place (latLonToVec3 convention, unit)
+  const phi = ((90 - loc.lat) * Math.PI) / 180
+  const theta = ((loc.lon + 180) * Math.PI) / 180
+  _turn.set(-Math.sin(phi) * Math.cos(theta), Math.cos(phi), Math.sin(phi) * Math.sin(theta))
+  const f0 = facingAngles(loc.lat, loc.lon)
+  const yaw0 = nearestAngle(f0.yaw, g.targetYaw)
+  const pitch0 = THREE.MathUtils.clamp(f0.pitch, -PITCH_MAX, PITCH_MAX)
+  if (!applySolve(solveAnchor(_turn, [x, y], { yaw0, pitch0, iters: 8 }))) {
+    g.targetYaw = yaw0
+    g.targetPitch = pitch0
+  }
+  g.lastInteraction = performance.now()
+}
+
 // ———————————————————— DOM listeners ————————————————————
 
-export function attachControls(el: HTMLCanvasElement, ctx: { reducedMotion: boolean }): () => void {
+export interface ControlOptions {
+  reducedMotion: boolean
+  /** a pin pressed without dragging; default: make it the active place */
+  onPress?: (loc: TravelLocation) => void
+}
+
+export function attachControls(el: HTMLCanvasElement, ctx: ControlOptions): () => void {
   canvasEl = el
-  el.style.touchAction = 'pan-y'
+  // a finger on the globe turns it both ways, and two pinch it, while the page fits its
+  // window; on a page that scrolls (a short, wide phone) an up-down drag stays the page's
+  const touch = () => {
+    el.style.touchAction = pageScrolls() ? 'pan-y' : 'none'
+  }
+  touch()
+  window.addEventListener('resize', touch)
   let lastX = 0
   let lastY = 0
   let dragDist = 0
-  let grabDir: THREE.Vector3 | null = null
   // active touches, for pinch-to-zoom
   const pointers = new Map<number, [number, number]>()
   let pinchDist = 0
   let pinchDir: THREE.Vector3 | null = null
+  /** the pin a press landed on: a press that does not become a drag opens it, wherever the
+   *  globe has gone under the pointer by the time it lifts (Home lifts it as it is pressed) */
+  let pressed: TravelLocation | null = null
 
   const pingAt = (clientX: number, clientY: number) => {
     const i = pickPin(clientX, clientY, el)
@@ -523,7 +522,7 @@ export function attachControls(el: HTMLCanvasElement, ctx: { reducedMotion: bool
     g.pointer.inCanvas = e.target === el
     g.pointer.overUi = !!(e.target as HTMLElement | null)?.closest?.(UI_SELECTOR)
     g.pointerInGlobe = onDisc(e.clientX, e.clientY)
-    g.wheelOwner = wheelOwnerNow(performance.now())
+    g.wheelOwner = wheelOwnerNow()
   }
 
   const sample = () => {
@@ -534,10 +533,10 @@ export function attachControls(el: HTMLCanvasElement, ctx: { reducedMotion: bool
 
   /** move the grabbed surface point to the cursor (canvas px), else the rate fallback */
   const dragTo = (x: number, y: number, dx: number, dy: number) => {
-    if (!(grabDir && applySolve(solveAnchor(grabDir, [x, y])))) {
+    if (!(grab.dir && applySolve(solveAnchor(grab.dir, [x, y])))) {
       rateRotate(dx, dy)
       // re-grab whatever is under the cursor now (e.g. coming back onto the disc)
-      grabDir = rayLocal(x, y, 'target')
+      grab.dir = rayLocal(x, y, 'target')
     }
     globeState.lastInteraction = performance.now()
     sample()
@@ -546,7 +545,11 @@ export function attachControls(el: HTMLCanvasElement, ctx: { reducedMotion: bool
   const down = (e: PointerEvent) => {
     track(e)
     if (e.button !== 0 && e.pointerType === 'mouse') return
+    // a drag takes hold of the globe itself; the sky around it is not a handle (a second
+    // finger may land anywhere on the canvas: it is the other end of a pinch)
+    if (pointers.size === 0 && !onDisc(e.clientX, e.clientY)) return
     pointers.set(e.pointerId, [e.clientX, e.clientY])
+    engage()
     if (pointers.size === 2) {
       const [a, b] = [...pointers.values()]
       pinchDist = Math.hypot(a[0] - b[0], a[1] - b[1])
@@ -556,6 +559,8 @@ export function attachControls(el: HTMLCanvasElement, ctx: { reducedMotion: bool
       return
     }
     const g = globeState
+    el.style.cursor = 'grabbing'
+    hoverHeld = false
     stopInertia()
     held.dir = null
     // catch the globe: grabbing stops whatever it was settling toward
@@ -567,7 +572,10 @@ export function attachControls(el: HTMLCanvasElement, ctx: { reducedMotion: bool
     lastY = e.clientY
     dragDist = 0
     const [x, y] = toCanvas(e.clientX, e.clientY)
-    grabDir = rayLocal(x, y, 'current')
+    grab.dir = rayLocal(x, y, 'current')
+    grab.x = e.clientX
+    grab.y = e.clientY
+    pressed = e.target === el ? pingAt(e.clientX, e.clientY) : null
     sample()
   }
 
@@ -587,58 +595,40 @@ export function attachControls(el: HTMLCanvasElement, ctx: { reducedMotion: bool
       const dy = e.clientY - lastY
       lastX = e.clientX
       lastY = e.clientY
+      grab.x = e.clientX
+      grab.y = e.clientY
       const wasStill = dragDist < 3
       dragDist += Math.abs(dx) + Math.abs(dy)
       // bug #3: a real drag started — the tooltip must not stick to a moving pin
       if (wasStill && dragDist >= 3) {
         const { hovered, setHovered } = useSite.getState()
         if (hovered) setHovered(null)
-        el.style.cursor = ''
+        el.style.cursor = 'grabbing'
       }
       const [x, y] = toCanvas(e.clientX, e.clientY)
       dragTo(x, y, dx, dy)
     } else if (e.target === el) {
+      // the pointer is back on the canvas: it takes the hover over from the keyboard
+      hoverHeld = false
       const hit = pingAt(e.clientX, e.clientY)
       const { hovered, setHovered } = useSite.getState()
       if (hit !== hovered) setHovered(hit)
-      el.style.cursor = hit ? 'pointer' : ''
+      el.style.cursor = restCursor(!!hit)
       lastPick = performance.now()
     }
   }
 
-  // Wheel (capture phase on window, so the owner is settled before Lenis sees it):
-  //  - mouse wheel and trackpad pinch (ctrlKey) zoom toward the cursor
-  //  - once leaned in (zoom01 > 0.02), a trackpad two-finger scroll pans via the drag path
-  //  - fully zoomed out and still wheeling out for 350 ms hands the wheel to the page
+  // Wheel (capture phase on window): the mouse wheel, a two-finger scroll and the trackpad's
+  // pinch (ctrlKey) zoom toward the point under the pointer. On a page that scrolls, only
+  // the pinch does: the plain wheel stays the page's.
   const wheel = (e: WheelEvent) => {
     const g = globeState
-    const now = performance.now()
     track(e)
-    const prevWheel = lastWheelT
-    lastWheelT = now
     if (g.wheelOwner !== 'globe') return
-    const atWidest = view.targetDepth <= 1e-4 && g.lod.zoom01 <= 0.002
-    if (atWidest && e.deltaY > 0 && !e.ctrlKey) {
-      if (!wheelOutStart || now - prevWheel > ESCAPE_IDLE_MS) wheelOutStart = now
-      if (now - wheelOutStart >= ESCAPE_MS) {
-        escapeActive = true
-        wheelOutStart = 0
-        g.wheelOwner = 'page'
-        return // the page (Lenis) scrolls this one
-      }
-    } else wheelOutStart = 0
+    if (!e.ctrlKey && pageScrolls()) return
     e.preventDefault()
+    engage()
     const [x, y] = toCanvas(e.clientX, e.clientY)
-    const trackpad =
-      e.deltaMode === 0 && (e.deltaX !== 0 || (Math.abs(e.deltaY) < 40 && !Number.isInteger(e.deltaY)))
-    if (trackpad && !e.ctrlKey && g.lod.zoom01 > 0.02) {
-      stopInertia()
-      held.dir = null
-      const dir = rayLocal(x, y, 'target')
-      if (!(dir && applySolve(solveAnchor(dir, [x - e.deltaX, y - e.deltaY])))) rateRotate(-e.deltaX, -e.deltaY)
-      g.lastInteraction = now
-      return
-    }
     const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY
     zoomAt(-dy * (e.ctrlKey ? PINCH_K : WHEEL_K), [x, y])
   }
@@ -649,7 +639,7 @@ export function attachControls(el: HTMLCanvasElement, ctx: { reducedMotion: bool
     const wasDragging = globeState.dragging
     globeState.dragging = false
     globeState.lastInteraction = performance.now()
-    grabDir = null
+    grab.dir = null
     // release inertia from the last 80 ms of the drag (none under reduced motion)
     if (wasDragging && !ctx.reducedMotion && dragDist >= 8 && samples.length >= 2) {
       const now = performance.now()
@@ -663,20 +653,26 @@ export function attachControls(el: HTMLCanvasElement, ctx: { reducedMotion: bool
       }
       samples.length = 0
     } else stopInertia()
+    if (wasDragging) el.style.cursor = restCursor(false)
     if (wasDragging && dragDist < 8 && e.target === el) {
-      const hit = pingAt(e.clientX, e.clientY)
-      if (hit) {
-        useSite.getState().setActive(hit)
-        // a ping pressed from the hero/work sections glides you to the globe
-        const travelEl = document.getElementById('travel')
-        if (travelEl && travelEl.getBoundingClientRect().top > window.innerHeight * 0.35) {
-          // bug #2: Lenis owns the scroll; native smooth scroll would fight it
-          const lenis = getLenis()
-          if (lenis) lenis.scrollTo(travelEl, { duration: 1.4 })
-          else travelEl.scrollIntoView({ behavior: ctx.reducedMotion ? 'auto' : 'smooth' })
-        }
-      }
+      const hit = pressed ?? pingAt(e.clientX, e.clientY)
+      if (hit) (ctx.onPress ?? useSite.getState().setActive)(hit)
     }
+    pressed = null
+    lifted(e)
+  }
+  // a finger or a pen that has lifted points at nothing: no place is named for where it last
+  // was (the globe may yet move under that spot: its own momentum, Home setting it back)
+  const lifted = (e: PointerEvent) => {
+    if (e.pointerType === 'mouse' || pointers.size > 0) return
+    const g = globeState
+    g.pointer.x = -1
+    g.pointer.y = -1
+    g.pointer.inCanvas = false
+    g.pointerInGlobe = false
+    if (hoverHeld) return
+    const { hovered, setHovered } = useSite.getState()
+    if (hovered) setHovered(null)
   }
   const leave = () => {
     globeState.pointer.inCanvas = false
@@ -684,8 +680,7 @@ export function attachControls(el: HTMLCanvasElement, ctx: { reducedMotion: bool
     if (hovered) setHovered(null)
     el.style.cursor = ''
   }
-  // double-click: zoom ×2.2 toward the point under the cursor (travel only, bug #7);
-  // off the globe it resets to the framing
+  // double-click: zoom ×2.2 toward the point under the cursor; off the globe, back to the horizon
   const dbl = (e: MouseEvent) => {
     if (e.target !== el || globeState.travelIn <= 0.55) return
     const [x, y] = toCanvas(e.clientX, e.clientY)
@@ -700,10 +695,11 @@ export function attachControls(el: HTMLCanvasElement, ctx: { reducedMotion: bool
   const cancel = (e: PointerEvent) => {
     pointers.delete(e.pointerId)
     pinchDist = 0
-    grabDir = null
+    grab.dir = null
     globeState.dragging = false
     globeState.lastInteraction = performance.now()
     stopInertia()
+    lifted(e)
   }
   el.addEventListener('pointerdown', down)
   window.addEventListener('pointermove', move)
@@ -713,6 +709,7 @@ export function attachControls(el: HTMLCanvasElement, ctx: { reducedMotion: bool
   el.addEventListener('dblclick', dbl)
   window.addEventListener('wheel', wheel, { passive: false, capture: true })
   return () => {
+    window.removeEventListener('resize', touch)
     el.removeEventListener('pointerdown', down)
     window.removeEventListener('pointermove', move)
     window.removeEventListener('pointerup', up)

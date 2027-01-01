@@ -75,9 +75,9 @@ export function EngravedSphere() {
         vertexShader,
         fragmentShader,
         uniforms: {
-          cField: { value: new THREE.Color(tokens.steelField) },
-          cGrat: { value: new THREE.Color(tokens.giltWorn) },
-          cCoast: { value: new THREE.Color(tokens.silver3) },
+          cField: { value: new THREE.Color(tokens.inkField) },
+          cGrat: { value: new THREE.Color(tokens.rule) },
+          cCoast: { value: new THREE.Color(tokens.paper3) },
           uCoast: { value: null as THREE.Texture | null },
           uHasCoast: { value: 0 },
           uCoastZero: { value: 0.5 },

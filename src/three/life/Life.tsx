@@ -1,6 +1,5 @@
 /**
- * Life on the map (EU4-style atmospheric touches, restrained). Mid/high tiers only (null on
- * low); lazy chunk; ONE instanced quad mesh (life/material.ts), one draw call, <= 48
+ * Life on the map (EU4-style atmospheric touches, restrained). Every tier; lazy chunk; ONE instanced quad mesh (life/material.ts), one draw call, <= 48
  * instances placed on the CPU each frame.
  *
  *  - VOLCANO SMOKE at the landmarks that are volcanoes (Vesuvius, Fuji, Teide, Agung, El
@@ -284,7 +283,7 @@ export function Life({ tier, reducedMotion }: { tier: Tier; reducedMotion: boole
     stats.running = running
     if (running) p.clock += dt
     const surface = g.surfaceReady && (g.stage === 'B' || g.stage === 'C' || g.stage === 'D')
-    const readyT = !disabled && tier !== 'low' && surface ? 1 : 0
+    const readyT = !disabled && surface ? 1 : 0
     p.ready = reducedMotion ? readyT : readyT > p.ready ? Math.min(readyT, p.ready + dt / 0.4) : Math.max(readyT, p.ready - dt / 0.4)
     const section = p.ready * smooth(g.travelIn, 0.35, 0.5) * (1 - smooth(g.dim, 0.12, 0.35))
     const km = lod.viewKm
@@ -574,7 +573,7 @@ export function Life({ tier, reducedMotion }: { tier: Tier; reducedMotion: boole
     stats.cpuMs = stats.cpuMs * 0.9 + (performance.now() - t0) * 0.1
   })
 
-  if (tier === 'low' || disabled) return null
+  if (disabled) return null
   return <primitive object={parts.mesh} />
 }
 

@@ -1,41 +1,44 @@
 /**
- * Monument material (C5, finish-review re-authoring): GLSL3 ShaderMaterial shared by every
- * archetype mesh, painted to sit in the terrain's painted-relief world rather than read as
- * flat grey primitives.
+ * Monument material: one GLSL3 ShaderMaterial shared by every archetype mesh (and, patched,
+ * by the towns and the ships), painted with the same brush as the ground it stands on. The
+ * forms are this repo's own (kit.ts, archetypes.ts, hero/*); nothing here is a bought or
+ * borrowed model, so the look is all in this file.
  *
  * - Light: the terrain's view-space upper-left key (look.lightView) and soft day ramp
- *   (look.day) on the ground normal. Each flat facet (screen-derivative normal) is sorted by
- *   how it faces the key light's bearing in the plane the form stands on (its drawn up: the
- *   instance's y axis, upright at wide views; the ground normal made the lit side swing
- *   with the position on the disc) into THREE PAINTED FACE TONES with wide
- *   value steps (finish review round 2): lit walls/roof slopes a warm sunlit ochre (x1.22,
- *   38% toward look.monumentWarm), flat roofs and side-on facets the half tone (x0.66), walls
- *   turned away the cool blued shade (x0.30, 50% toward look.monumentCool), the deepest x0.62
- *   again. So every form shows a lit side against a shade side at 30-40 px.
- * - Engraving: screen-space 45 deg cuts sized in CSS px: dense (2.6 px pitch) on shade facets
- *   with a cross-cut (3.2 px) in the deepest shade, sparse (4.4 px) on the half tone, lit faces
- *   clean; on from 22 px tall, i.e. on every drawn monument.
- * - Lit colour capped at OKLab L 0.70 (critique), then the hover/active dim and the
- *   section dim (x (1 - 0.78 dim), the terrain's factor).
- * - Outline: an inverted hull drawn in a deep tone of the face's own paint (an ink cut,
- *   not a black band), expanded uOutlinePx (1.0) CSS px along the projected outward direction
- *   and pushed back uHullPush model heights in depth so it shows only on the silhouette and
- *   on real depth steps. (A shallow push let the hulls of thin parts, Milan's pinnacle rows,
- *   win the depth test over the wall behind them and merge into a black wedge.)
+ *   (look.day) on the ground normal. Each flat facet (screen-derivative normal) is placed on
+ *   ONE SOFT RAMP by how it faces the key light's bearing in the plane the form stands on
+ *   (its drawn up: the instance's y axis, upright at wide views): the lit side a warm
+ *   sunlit tone (x1.10, over two fifths toward look.monumentWarm), the side turned away the
+ *   relief's cool blued shade (x0.34, three tenths toward look.monumentCool), roofs a light
+ *   half tone between. No steps: the ground's relief is a continuous wash, and so is this.
+ * - Paint: the ground is mottled (detail splats, value noise), so a flat face beside it read
+ *   as a sticker. Every face carries a static wash in model space (the terrain's own value
+ *   noise): a broad wash drawn down the walls like a loaded brush, and a grain held near
+ *   5 CSS px at every size, seeded per instance so no two forms share a pattern.
+ * - Earth: the lower walls take a little of the land's own mid tone (look.monumentEarth),
+ *   as paint picks up the colour beside it.
+ * - Footing: the lowest fifth of the form sinks into the relief's shade, as if the ground's
+ *   own shadow pooled against it, so the form stands in the land rather than on it.
+ * - Edge: the inverted hull stays (a small form needs an edge to hold on busy ground), but as
+ *   a darker, bluer tone of the face's own paint, not an ink line: expanded uOutlinePx CSS px
+ *   along the projected outward direction and pushed back uHullPush model heights in depth
+ *   so it shows only on the silhouette and on real depth steps.
+ * - No engraving: the 45 degree hatch of the earlier engraved look is gone with that look.
+ * - Lit colour capped at OKLab L 0.70, then the hover/active dim and the section dim
+ *   (x (1 - 0.78 dim), the terrain's factor).
  * - Sub-mesh select: vertices whose aVar differs from the instance's iVar collapse.
  * - Wide-view miniatures (iLift): the whole form slides toward the eye along its view rays
  *   by iLift model heights, so an exaggerated upright token is never cut by the curved
  *   ground; at close zoom on displaced terrain, the relief rising above the form's base
  *   within its reach (Monuments RELIEF_*), so a monument in a valley is not buried by
  *   the exaggerated peaks around it; 0 on flat ground (plain terrain depth test).
- * - Theme guard (guardThemeColours, applied by Monuments to every archetype geometry): no
+ * - Colour guard (guardThemeColours, applied by Monuments to every archetype geometry): no
  *   gilt-like or vermilion faces whichever form they come from.
  * R1: vertex colours are linear (converted from sRGB hex at build), output goes through
  * tonemapping_fragment + colorspace_fragment.
  */
 import * as THREE from 'three'
 import { look } from '../terrain/look.ts'
-import { tokens } from '../../theme/tokens.ts'
 import { MONUMENT_CAP_L } from './palette.ts'
 
 const vertexShader = /* glsl */ `
@@ -57,10 +60,15 @@ const vertexShader = /* glsl */ `
   varying float vHull;
   varying float vDim;
   varying float vHPx;
+  varying vec3 vPosM;
+  varying vec3 vSeed;
   void main() {
     vCol = aCol;
     vHull = aHull;
     vDim = iDim;
+    vPosM = position;
+    // where the form stands seeds its paint: no two share a pattern
+    vSeed = instanceMatrix[3].xyz * 17.0;
     if (abs(aVar - iVar) > 0.5) {
       vPosV = vec3(0.0);
       vUpV = vec3(0.0, 0.0, 1.0);
@@ -107,13 +115,13 @@ const fragmentShader = /* glsl */ `
   #define gl_FragColor pc_fragColor
   uniform vec3 uLightView;
   uniform vec2 uDay;
-  uniform vec3 uIncise;
   uniform float uCap;
   uniform float uKnee;
   uniform float uDim;
-  uniform float uPxRatio;
+  uniform float uPaint;
   uniform vec3 uWarm;
   uniform vec3 uCool;
+  uniform vec3 uEarth;
   varying vec3 vCol;
   varying vec3 vPosV;
   varying vec3 vUpV;
@@ -121,6 +129,9 @@ const fragmentShader = /* glsl */ `
   varying float vHull;
   varying float vDim;
   varying float vHPx;
+  varying vec3 vPosM;
+  varying vec3 vSeed;
+  const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
   float oklabL(vec3 c) {
     vec3 lms = vec3(
       dot(c, vec3(0.4122214708, 0.5363325363, 0.0514459929)),
@@ -137,17 +148,29 @@ const fragmentShader = /* glsl */ `
     float r = Lt / L;
     return c * (r * r * r);
   }
-  // one engraved cut: a line of ~0.85 CSS px every pitch CSS px along direction dir
-  float cut(vec2 p, vec2 dir, float pitch) {
-    float t = dot(p, dir) / pitch;
-    float d = abs(fract(t) - 0.5) * pitch; // CSS px from the line centre
-    return 1.0 - smoothstep(0.3, 0.85, d);
+  // the terrain's static value noise (terrain/shaders/common.glsl.ts): the same grain as the ground
+  float hash13(vec3 p) {
+    p = fract(p * 0.1031);
+    p += dot(p, p.zyx + 31.32);
+    return fract((p.x + p.y) * p.z);
+  }
+  float vnoise(vec3 p) {
+    vec3 i = floor(p);
+    vec3 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    float n000 = hash13(i), n100 = hash13(i + vec3(1, 0, 0));
+    float n010 = hash13(i + vec3(0, 1, 0)), n110 = hash13(i + vec3(1, 1, 0));
+    float n001 = hash13(i + vec3(0, 0, 1)), n101 = hash13(i + vec3(1, 0, 1));
+    float n011 = hash13(i + vec3(0, 1, 1)), n111 = hash13(i + vec3(1, 1, 1));
+    return mix(mix(mix(n000, n100, f.x), mix(n010, n110, f.x), f.y),
+               mix(mix(n001, n101, f.x), mix(n011, n111, f.x), f.y), f.z);
   }
   void main() {
     vec3 col;
     if (vHull > 0.5) {
-      // the ink cut: a deep tone of the paint it outlines, leaning to the groove colour
-      col = mix(uIncise, vCol * 0.22, 0.3);
+      // the edge: a darker, bluer tone of the paint it bounds (not an ink line)
+      float hl = dot(vCol, LUMA);
+      col = mix(vCol, uCool * hl, 0.3) * 0.17;
     } else {
       vec3 n = cross(dFdx(vPosV), dFdy(vPosV));
       float nl = length(n);
@@ -156,41 +179,37 @@ const fragmentShader = /* glsl */ `
       vec3 up = normalize(vUpV);
       float lu = dot(up, uLightView);
       float day = mix(uDay.x, uDay.y, lu * 0.5 + 0.5);
-      // facet light relative to the ground it stands on, sorted into three painted tones
-      // with wide value steps (finish review round 2: at 30-45 px the old +16% / -28% steps
-      // merged into one pale block). Roofs and other up-facing facets take the half tone, so
-      // a lit wall always reads against its roof; walls turned from the light take the cool
-      // blued shade; the deepest facets go darker still.
       // facing toward the key light's ground-plane bearing: so every form has a lit side
       // and a shade side however near-vertical the light is in view space
       vec3 mup = normalize(vModelUpV);
       vec3 lt = uLightView - mup * dot(mup, uLightView);
       lt = dot(lt, lt) > 1e-6 ? normalize(lt) : vec3(-0.7071, 0.7071, 0.0);
       float side = dot(n - mup * dot(n, mup), lt);
-      float lit = step(0.16, side);
-      float shade = 1.0 - step(-0.16, side);
-      float deep = 1.0 - step(-0.62, side);
+      // one soft ramp, like the relief's wash: 0 on the lit side, 1 turned away; roofs and
+      // other up-facing facets sit at a light half tone so a lit wall still reads against them
+      float roof = smoothstep(0.5, 0.95, dot(n, mup));
+      float shade = mix(1.0 - smoothstep(-0.7, 0.7, side), 0.36, roof);
+      float deep = (1.0 - smoothstep(-0.95, -0.55, side)) * (1.0 - roof);
       vec3 base = vCol * day;
       float lum = dot(base, vec3(0.2126, 0.7152, 0.0722));
-      vec3 cHalf = base * 0.66;
-      vec3 cLit = mix(base * 1.22, uWarm * lum * 1.3, 0.38);
-      vec3 cShade = mix(base * 0.30, uCool * lum * 0.34, 0.5);
-      col = cHalf;
-      col = mix(col, cLit, lit);
-      col = mix(col, cShade, shade);
-      col = mix(col, cShade * 0.62, deep);
-      // engraved hatching sized to the screen: a dense 45 deg cut on shade facets (a
-      // cross-cut in the deepest shade) and a sparse one on the half tone; lit faces stay
-      // clean. On from 22 px tall, so every drawn monument (30-40 px) carries it.
-      float hatchOn = smoothstep(20.0, 26.0, vHPx);
-      if (hatchOn > 0.0) {
-        vec2 p = gl_FragCoord.xy / uPxRatio;
-        float hs = cut(p, vec2(0.7071, 0.7071), 2.6);
-        hs = max(hs, deep * cut(p, vec2(0.7071, -0.7071), 3.2));
-        float hh = cut(p, vec2(0.7071, 0.7071), 4.4) * (1.0 - lit) * (1.0 - shade);
-        col = mix(col, col * 0.42, hs * shade * hatchOn * 0.85);
-        col = mix(col, col * 0.62, hh * hatchOn * 0.6);
-      }
+      float val = mix(1.1, 0.34, shade) * (1.0 - 0.26 * deep);
+      col = mix(mix(base, uWarm * lum, 0.44 * (1.0 - shade)), uCool * lum, 0.3 * shade) * val;
+      // the land's colour thrown up the walls: stone takes a little of the earth it stands on
+      float low = 1.0 - smoothstep(0.0, 0.7, vPosM.y);
+      col = mix(col, uEarth * dot(col, LUMA), 0.22 * low);
+      // the brush, in model space so it rides the form: a broad wash drawn down the walls,
+      // and a grain held near 5 CSS px whatever the form's size (two octaves cross-faded,
+      // so zooming never makes it swim or boil)
+      vec3 q = vPosM * vec3(1.0, 0.55, 1.0);
+      float wash = vnoise(q * 2.6 + vSeed);
+      float lf = log2(max(vHPx, 10.0) / 5.0);
+      float f0 = exp2(floor(lf));
+      float grain = mix(vnoise(vPosM * f0 + vSeed * 1.7), vnoise(vPosM * f0 * 2.0 + vSeed * 1.7), fract(lf));
+      float paint = smoothstep(0.12, 0.88, wash * 0.5 + grain * 0.5);
+      col *= mix(1.0, 2.0 * paint, uPaint);
+      // the footing: the ground's shade pools against the lowest fifth of the form
+      float foot = 1.0 - smoothstep(0.0, 0.2, vPosM.y);
+      col = mix(col, uCool * dot(col, LUMA) * 0.55, foot * 0.45);
       col = capLuma(col, uCap, uKnee);
     }
     col *= (1.0 - 0.5 * vDim) * (1.0 - 0.78 * uDim);
@@ -207,6 +226,7 @@ export interface MonumentUniforms {
   uHullPush: THREE.IUniform<number>
   uDim: THREE.IUniform<number>
   uPxRatio: THREE.IUniform<number>
+  uPaint: THREE.IUniform<number>
 }
 
 function unitLuma(c: THREE.Color): THREE.Vector3 {
@@ -226,14 +246,17 @@ export function makeMonumentMaterial(): THREE.ShaderMaterial & { uniforms: Monum
       uHullPush: { value: 0.22 },
       uLightView: { value: new THREE.Vector3(...look.lightView).normalize() },
       uDay: { value: new THREE.Vector2(...look.day) },
-      uIncise: { value: new THREE.Color(tokens.incise) },
       uCap: { value: MONUMENT_CAP_L },
       uKnee: { value: 0.04 },
       uDim: { value: 0 },
       uPxRatio: { value: 1 },
+      // how strongly the wash mottles a face (0 = flat colour)
+      uPaint: { value: 0.42 },
       // the painted relief's warm light and cool shade (linear, unit luminance)
       uWarm: { value: unitLuma(new THREE.Color(look.monumentWarm)) },
       uCool: { value: unitLuma(new THREE.Color(look.monumentCool)) },
+      // the land's own mid tone, thrown up the lower walls
+      uEarth: { value: unitLuma(new THREE.Color(look.monumentEarth)) },
     },
   })
   return m as THREE.ShaderMaterial & { uniforms: MonumentUniforms }
@@ -278,7 +301,7 @@ function oklabToLin(L: number, a: number, b: number): [number, number, number] {
 
 /**
  * The theme's colour rules applied to any monument paint, whoever authored the form
- * (DESIGN.md: The Brass Is Cut Rule, The One Active Place Rule): a gilt-like face
+ * (gilt is a cut line, never a filled face; strong red belongs to a marked place): a gilt-like face
  * (OKLCh hue 74-94, chroma >= 0.075 — the brass family) is set back to an aged,
  * low-chroma brass-stone (C 0.045, L <= 0.58) so gilt stays a cut line; a vermilion-like
  * face (hue 20-46, C >= 0.13) is held at C 0.11. Returns a guarded copy of the linear

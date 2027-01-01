@@ -6,7 +6,11 @@
  *   ?perfmon=1 is also present: a debug aid for testing the downgrade path).
  * - Also sets globeState.isPhone (pointer:coarse && min(w,h) < 600).
  * - LOW when: no WebGL2, Save-Data, slow effective connection, prefers-reduced-data,
- *   MAX_CUBE_MAP_TEXTURE_SIZE < 2048, deviceMemory <= 2, or a software renderer.
+ *   MAX_CUBE_MAP_TEXTURE_SIZE < 2048, deviceMemory <= 2, or a software renderer. LOW is
+ *   lighter paint (no relief, a smaller picture), never fewer things on the globe: the 3D
+ *   monuments, towns and ships stand on every tier.
+ * - A page served from this machine (localhost) ignores the connection estimate: nothing
+ *   crosses the network, and the estimate is the browser's guess from its other traffic.
  * - A downgrade recorded this session (sessionStorage 'globeTierDowngrade') caps the
  *   probe: the tier never steps back up after the monitor stepped it down.
  * Headless Chrome (SwiftShader) probes as LOW: automated checks pass tier= explicitly.
@@ -39,6 +43,16 @@ interface NavigatorExtras {
 function mq(q: string): boolean {
   try {
     return window.matchMedia(q).matches
+  } catch {
+    return false
+  }
+}
+
+/** served from this machine: the page's files do not cross the network */
+function servedLocally(): boolean {
+  try {
+    const h = window.location.hostname
+    return h === 'localhost' || h === '127.0.0.1' || h === '[::1]' || h.endsWith('.localhost')
   } catch {
     return false
   }
@@ -91,11 +105,12 @@ export function probeDeviceTier(gl: WebGLRenderer): Tier {
   const mem = nav.deviceMemory
   const conn = nav.connection
   const cores = navigator.hardwareConcurrency || 8
+  const slowLink = !servedLocally() && !!conn?.effectiveType && /^(slow-2g|2g|3g)$/.test(conn.effectiveType)
 
   if (
     !webgl2 ||
     conn?.saveData ||
-    (conn?.effectiveType && /^(slow-2g|2g|3g)$/.test(conn.effectiveType)) ||
+    slowLink ||
     mq('(prefers-reduced-data: reduce)') ||
     maxCube < 2048 ||
     (mem !== undefined && mem <= 2) ||

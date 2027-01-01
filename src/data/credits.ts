@@ -1,7 +1,10 @@
 /**
- * Data and type credits, rendered by src/sections/Credits.tsx in the footer.
+ * Data and type credits: the one list of what the site is made with (the README repeats it).
  * Keys match manifest.credits ids (INT acceptance: every manifest id appears).
- * Beck et al. is CC BY 4.0: credit plus a licence link are mandatory.
+ * Nothing here has to be printed on the site: the data is public domain or CC0, and the open
+ * type's notice travels beside the font files (public/fonts/OFL.txt). The globe's climate
+ * zones are our own model of the same inputs (scripts/terrain/lib/climate.py), so no
+ * climate dataset is in the list.
  */
 export interface Credit {
   id: string
@@ -27,12 +30,6 @@ export const credits: Credit[] = [
     url: 'https://www.earthdata.nasa.gov/data/catalog/lpcloud-mcd12q1-061',
   },
   {
-    id: 'koppen',
-    text: 'Climate: Beck et al. 2023, Köppen-Geiger 1991-2020, Sci. Data 10:724 (CC BY 4.0)',
-    url: 'https://doi.org/10.1038/s41597-023-02549-6',
-    licenceUrl: 'https://creativecommons.org/licenses/by/4.0/',
-  },
-  {
     id: 'detail',
     text: 'Detail textures: Poly Haven / ambientCG (CC0)',
     url: 'https://polyhaven.com/',
@@ -40,8 +37,20 @@ export const credits: Credit[] = [
   },
   {
     id: 'castoro',
-    text: 'Castoro type by Tiro Typeworks (SIL OFL)',
+    text: 'Map lettering: Castoro by Tiro Typeworks (SIL OFL)',
     url: 'https://github.com/TiroTypeworks/Castoro',
+    licenceUrl: 'https://openfontlicense.org/',
+  },
+  {
+    id: 'schibsted-grotesk',
+    text: 'Type: Schibsted Grotesk by Schibsted (SIL OFL)',
+    url: 'https://github.com/schibsted/schibsted-grotesk',
+    licenceUrl: 'https://openfontlicense.org/',
+  },
+  {
+    id: 'young-serif',
+    text: 'Titles: Young Serif by Bastien Sozeau (SIL OFL)',
+    url: 'https://github.com/noirblancrouge/YoungSerif',
     licenceUrl: 'https://openfontlicense.org/',
   },
 ]

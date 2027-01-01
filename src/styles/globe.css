@@ -1,0 +1,291 @@
+/*
+ * The live globe on Home, and the viewer its pins open. Loaded with the app (src/main.tsx);
+ * the page itself, the still under the globe and the hint are in src/pages/pages.css.
+ *
+ * The canvas fills the globe's box and renders the still's own view (theme/choreography.ts),
+ * so it comes up over the still unseen: the page changes from a picture of the globe to the
+ * globe without anything moving. Once it is up, the still is kept as a dark cut-out under
+ * the paint, there only to cast the rim of air the still has always cast, until a visitor
+ * zooms: then the canvas casts it.
+ *
+ * The canvas is taller than the globe's box: it reaches up to the top of the page (--sky,
+ * src/pages/focus.ts), so the globe can rise into the sky when it is taken in hand (the end
+ * of this sheet). It is cut at the top of the globe's room (--frame-top, where the still's
+ * top edge is: src/three/CameraRig.tsx), to the eye and to the pointer both, so at rest the
+ * sky above the box is the page's own.
+ */
+
+/* the still is wider than the page (cut at its sides); the canvas stands taller than the box.
+   Two classes: in the built page this sheet is written into the document ahead of pages.css,
+   whose own `.earth` rule would otherwise have the last word */
+.hz .earth {
+  overflow: clip visible;
+}
+#globe {
+  position: absolute;
+  inset: calc(-1 * var(--sky, 0px)) 0 0;
+}
+.globe-canvas {
+  position: absolute;
+  inset: 0;
+  clip-path: inset(var(--frame-top, 0px) 0 0);
+}
+.globe-canvas {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--t-page) var(--ease-out);
+}
+.earth.is-live .globe-canvas {
+  opacity: 1;
+  pointer-events: auto;
+}
+.globe-canvas canvas {
+  display: block;
+  outline: none;
+}
+/* the still under the live globe: its paint goes dark once the canvas has covered it (after
+   the canvas's fade, not during), so a turned globe never shows the still's coast at its edge */
+.earth.is-live img {
+  filter: brightness(0) drop-shadow(0 -3px 26px color-mix(in oklab, var(--air) 34%, transparent));
+  transition:
+    filter 0s linear calc(var(--t-page) + 80ms),
+    translate var(--t-focus) var(--ease-out);
+}
+
+/* zoomed away from the horizon the still's outline is no longer the globe's: the still steps
+   out and the canvas casts the same rim of air from its own outline. Zoomed in far enough
+   for the limb to climb out of its room, the room's top edge fades into the sky like far ground
+   into haze (--haze, 0 to 1: src/three/CameraRig.tsx), so the globe never ends on a straight cut */
+.earth.is-live.is-away img {
+  opacity: 0;
+}
+.earth.is-away .globe-canvas canvas {
+  filter: drop-shadow(0 -3px 26px color-mix(in oklab, var(--air) 34%, transparent));
+  mask-image: linear-gradient(
+    to bottom,
+    rgb(0 0 0 / calc(1 - var(--haze, 0))) var(--frame-top, 0px),
+    #000 calc(var(--frame-top, 0px) + (100% - var(--frame-top, 0px)) * 0.24)
+  );
+}
+
+/* the globe from the keyboard: one stop. At rest its ring takes the lower part of the globe's
+   box, under the words that stand in the sky of the upper part (--sky: where the box begins).
+   With the globe in hand the words are out of the sky, and the ring takes the whole of the
+   globe's room, from the foot of the header down (--head-foot, src/pages/focus.ts) */
+.globe-keys {
+  position: absolute;
+  inset: calc(var(--sky, 0px) + (100% - var(--sky, 0px)) * 0.55) 0 0;
+  pointer-events: none;
+  transition: inset var(--t-focus) var(--ease-out);
+}
+.hz.is-focused .globe-keys {
+  inset: var(--head-foot, 0px) 0 0;
+}
+.globe-keys:focus-visible {
+  outline-offset: -0.5rem;
+}
+
+/* the name tag of the place in hand, on a hard ground-colour outline */
+.hud {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-hud);
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.hud-lines {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+.hud-leader-under {
+  fill: none;
+  stroke: var(--halo);
+  stroke-width: 3.5;
+}
+.hud-leader {
+  fill: none;
+  stroke: var(--paper);
+  stroke-width: 1.5;
+}
+.hud-hover {
+  position: absolute;
+  left: 0;
+  top: 0;
+  will-change: transform;
+  display: grid;
+  padding: 0.25rem 0.5rem 0.3rem;
+  background: var(--ink);
+  outline: var(--hair) solid var(--halo);
+  white-space: nowrap;
+}
+.hud-hover-name {
+  font-size: var(--fs-small);
+  font-weight: 600;
+  line-height: 1.3;
+}
+.hud-hover-meta {
+  color: var(--paper-2);
+  font-size: var(--fs-micro);
+  line-height: 1.3;
+}
+
+/* ============================== the photo viewer ============================== */
+
+.lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-lightbox);
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  justify-items: center;
+  align-items: center;
+  padding: 3.25rem 1.5rem 0;
+  background: var(--ink-deep);
+  cursor: zoom-out;
+}
+.lightbox-photo {
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: calc(100dvh - 7.5rem);
+  object-fit: contain;
+  background-size: cover;
+  background-position: center;
+  cursor: default;
+}
+.bar-btn {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  color: var(--paper-2);
+  transition:
+    color var(--t-micro) var(--ease-out),
+    background-color var(--t-micro) var(--ease-out);
+}
+.bar-btn:hover {
+  color: var(--paper);
+  background: var(--ink-raised);
+}
+.bar-btn:active {
+  background: var(--rule);
+}
+.lightbox-close {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+}
+.lightbox-bar {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  max-width: 60rem;
+  height: 3.25rem;
+  margin-top: 1rem;
+  border-top: var(--hair) solid var(--rule-strong);
+  cursor: default;
+}
+.lightbox-caption {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  min-width: 0;
+  font-size: var(--fs-small);
+}
+.lightbox-place {
+  min-width: 0;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lightbox-count {
+  flex: none;
+  color: var(--paper-3);
+}
+
+@media (max-width: 860px) {
+  .lightbox {
+    padding-inline: 0.5rem;
+  }
+}
+
+/* ============================== the globe in hand ==============================
+   A visitor who takes hold of the globe (a press, a turn, a zoom, the keyboard) brings it up:
+   it rises until its crest stands just under the header and comes part of the way to the
+   middle of the page, the name steps up into the header, where it stands on the other pages,
+   and the line under it leaves. Escape, the name, or a press on the sky sets it all back.
+   The still is what moves; the live globe is drawn wherever the still is (CameraRig), so the
+   two travel as one. How far: --lift, --shift and the name's numbers, measured by
+   src/pages/focus.ts. */
+.earth img {
+  transition: translate var(--t-focus) var(--ease-out);
+}
+.hz.is-focused .earth img {
+  translate: calc(-1 * var(--shift, 0px)) calc(-1 * var(--lift, 0px));
+}
+.hz-name {
+  transform-origin: 0 0;
+  transition: transform var(--t-focus) var(--ease-out);
+}
+/* in the header the name is the way home, as on the other pages */
+.hz.is-focused .hz-name {
+  transform: translate(var(--name-dx, 0px), var(--name-dy, 0px)) scale(var(--name-k, 1));
+  cursor: pointer;
+}
+/* the line comes back as the name lands */
+.hz-line {
+  transition:
+    opacity var(--t-page) var(--ease-out) calc(var(--t-focus) - var(--t-page)),
+    translate var(--t-focus) var(--ease-out),
+    visibility 0s;
+}
+.hz.is-focused .hz-line {
+  opacity: 0;
+  visibility: hidden;
+  translate: 0 -0.75rem;
+  transition:
+    opacity var(--t-panel) var(--ease-out),
+    translate var(--t-focus) var(--ease-out),
+    visibility 0s linear var(--t-panel);
+}
+/* the keyboard's line (pages.css .hz-hint) follows the name up, off the globe's face */
+.hz.is-focused .hz-hint {
+  translate: 0 var(--hint-dy, 0px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .globe-canvas {
+    transition: none;
+  }
+  .earth img,
+  .earth.is-live img,
+  .hz-name,
+  .hz-line,
+  .hz.is-focused .hz-line,
+  .globe-keys {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .hud-hover {
+    outline-color: CanvasText;
+  }
+  .hud-leader {
+    stroke: CanvasText;
+  }
+  .lightbox-photo {
+    forced-color-adjust: none;
+  }
+  .earth.is-live img {
+    filter: none;
+    visibility: hidden;
+  }
+}

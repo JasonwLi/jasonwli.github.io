@@ -8,8 +8,8 @@
  *  3 CLOUD  a flat elongated wisp lying on a shell above the terrain (tangent quad, world size).
  * Painted, not photoreal: a static per-instance value-noise edge (the forms never boil; motion
  * is only the CPU-placed drift / rise), a two-tone fill lit from the upper left (One Light:
- * a dome normal from the density gradient against the key in screen space), and a faint
- * engraved hatch on the shade side. Whites are capped at OKLab L 0.80 (look.ts life tones), so
+ * a dome normal from the density gradient against the key in screen space); no hatch,
+ * like everything else on the globe. Whites are capped at OKLab L 0.80 (look.ts life tones), so
  * nothing glares on the dark page; alpha is the paint's opacity, never additive.
  *
  * Depth: billboards take their anchor's depth (the CPU slides the anchor toward the eye along
@@ -165,12 +165,6 @@ const fragmentShader = /* glsl */ `
     // the side away from the key (the underside) sinks toward the shade tone
     float under = smoothstep(-0.1, 0.9, dot(uv, -vLight)) * (kind > 2.5 ? 0.55 : 0.3);
     col = mix(col, shadeCol, under);
-    // engraved hatch on the shade side: 45 deg cuts at a 3 px pitch (screen space)
-    float shade = 1.0 - smoothstep(0.2, 0.55, lit);
-    float minPx = min(vPxPerUv.x, vPxPerUv.y);
-    float pitch = 3.0 * uPxRatio;
-    float cut = 1.0 - smoothstep(0.0, 0.9 * uPxRatio, abs(mod(gl_FragCoord.x + gl_FragCoord.y, pitch) - 0.5 * pitch) - 0.25 * pitch);
-    col *= 1.0 - 0.16 * cut * shade * smoothstep(8.0, 16.0, minPx);
     float a = cov * alpha * (kind > 2.5 ? 0.5 : kind > 0.5 ? 0.58 : 0.74);
     gl_FragColor = vec4(col, a);
     #include <colorspace_fragment>
